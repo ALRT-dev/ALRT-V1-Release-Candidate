@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hazard_app/features/auth/views/screens/auth_screen.dart';
+import 'package:hazard_app/features/auth/utils/test_email_auth.dart';
+import 'package:hazard_app/features/auth/views/screens/email_auth_screen.dart';
 import 'package:hazard_app/features/family/views/screens/family_group_settings_screen.dart';
 import 'package:hazard_app/features/family/views/screens/family_switch_group_screen.dart';
 import 'package:hazard_app/features/family/views/screens/family_check_in_roll_call_screen.dart';
@@ -90,6 +92,17 @@ class AppRouter {
           builder: (context, state) {
             return const AuthScreen();
           },
+        ),
+        GoRoute(
+          path: EmailAuthScreen.route,
+          // Protect direct links as well as the TEST-only entry button.
+          redirect: (context, state) => ref.read(providerOfTestEmailAuthEnabled)
+              ? null
+              : AuthScreen.route,
+          builder: (context, state) => const EmailAuthScreen(
+            initiallyRegister: true,
+            testOnly: true,
+          ),
         ),
         GoRoute(
           path: OnboardingWelcomeScreen.route,

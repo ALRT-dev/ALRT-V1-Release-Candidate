@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hazard_app/features/shared/extensions/color_extension.dart';
-import 'package:hazard_app/features/shared/extensions/widget_extension.dart';
 import 'package:hazard_app/features/shared/models/hazard_category_model.dart';
 import 'package:hazard_app/features/shared/views/widgets/category_glyph.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
 import 'package:hazard_app/others/app_colors.dart';
 
 /// The ink a category chip draws in: the locked category colour, darkened
@@ -68,7 +68,9 @@ class CategoryFilterChip extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color.withValues(alpha: isSelected ? 0.14 : 0.05),
-              borderRadius: BorderRadius.circular(16.spMin),
+              borderRadius: BorderRadius.circular(
+                AlertControlStyle.badgeRadius.spMin,
+              ),
               border: Border.all(
                 color: isSelected ? color : color.withValues(alpha: 0.45),
                 width: (isSelected ? 2 : 1.2).spMin,
@@ -82,7 +84,7 @@ class CategoryFilterChip extends StatelessWidget {
           ? Opacity(opacity: 0.45, child: tile)
           : tile;
       if (onToggle == null) return faded;
-      return faded.onPressed(() => onToggle!(!isSelected));
+      return _selectionControl(faded);
     }
 
     final chip = Container(
@@ -94,7 +96,9 @@ class CategoryFilterChip extends StatelessWidget {
         color: isSelected
             ? color.withValues(alpha: 0.12)
             : color.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular((isCompact ? 16 : 20).spMin),
+        borderRadius: BorderRadius.circular(
+          AlertControlStyle.badgeRadius.spMin,
+        ),
         // The outline always carries the category's own colour, softened
         // when unselected. A grey outline made every category look the
         // same until you tapped one, which is the opposite of the point:
@@ -117,12 +121,14 @@ class CategoryFilterChip extends StatelessWidget {
               size: (isCompact ? 20 : 22).spMin,
             ),
           ),
-          Text(
-            category.name ?? 'Unknown Category',
-            style: TextStyle(
-              fontSize: (isCompact ? 12.5 : 14).spMin,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-              color: isSelected ? color : AppColors.black,
+          Flexible(
+            child: Text(
+              category.name ?? 'Unknown Category',
+              style: TextStyle(
+                fontSize: (isCompact ? 12.5 : 14).spMin,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                color: isSelected ? color : AppColors.black,
+              ),
             ),
           ),
         ],
@@ -133,6 +139,27 @@ class CategoryFilterChip extends StatelessWidget {
         ? Opacity(opacity: 0.45, child: chip)
         : chip;
     if (onToggle == null) return faded;
-    return faded.onPressed(() => onToggle!(!isSelected));
+    return _selectionControl(faded);
   }
+
+  Widget _selectionControl(Widget child) => Semantics(
+    label: category.name ?? 'Category',
+    selected: isSelected,
+    button: true,
+    onTap: () => onToggle!(!isSelected),
+    excludeSemantics: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => onToggle!(!isSelected),
+        borderRadius: BorderRadius.circular(
+          AlertControlStyle.badgeRadius.spMin,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: child,
+        ),
+      ),
+    ),
+  );
 }

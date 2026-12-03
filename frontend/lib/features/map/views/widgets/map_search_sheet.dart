@@ -29,21 +29,35 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 Future<void> showMapSearchSheet({
   required final BuildContext context,
   required final void Function(GooglePlace place) onPlaceSelected,
-}) {
-  return showModalBottomSheet<void>(
+}) async {
+  GooglePlace? selectedPlace;
+  var managePlaces = false;
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: AppColors.transparent,
     barrierColor: AppColors.black.withValues(alpha: 0.35),
-    builder: (context) => MapSearchSheet(onPlaceSelected: onPlaceSelected),
+    builder: (context) => MapSearchSheet(
+      onPlaceSelected: (place) => selectedPlace = place,
+      onManagePlaces: () => managePlaces = true,
+    ),
   );
+  if (!context.mounted) return;
+  FocusManager.instance.primaryFocus?.unfocus();
+  if (selectedPlace != null) onPlaceSelected(selectedPlace!);
+  if (managePlaces) await showPlacesSheet(context: context);
 }
 
 class MapSearchSheet extends ConsumerStatefulWidget {
-  const MapSearchSheet({super.key, required this.onPlaceSelected});
+  const MapSearchSheet({
+    super.key,
+    required this.onPlaceSelected,
+    required this.onManagePlaces,
+  });
 
   final void Function(GooglePlace place) onPlaceSelected;
+  final VoidCallback onManagePlaces;
 
   @override
   ConsumerState<MapSearchSheet> createState() => _MapSearchSheetState();
@@ -56,6 +70,8 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
   static const _handle = Color(0xFFD9D6D0);
 
   late final TextEditingController _controller;
+  final _focusNode = FocusNode();
+  late final _debounceKey = 'map-search-${identityHashCode(this)}';
   bool _saving = false;
 
   @override
@@ -64,10 +80,22 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
     _controller = TextEditingController(
       text: ref.read(providerOfPlacesForMap).searchString,
     );
+    // A cancelled modal may have owned the debounce that set this shared
+    // query loading. Resume it on reopening rather than leaving a spinner.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final pending = ref
+          .read(providerOfPlacesForMap)
+          .getPlacesState
+          .maybeWhen(loading: () => true, orElse: () => false);
+      if (pending) ref.read(providerOfPlacesForMap.notifier).getPlaces();
+    });
   }
 
   @override
   void dispose() {
+    EasyDebounce.cancel(_debounceKey);
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -77,7 +105,7 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
       ..updateSearchString(value.trim())
       ..updateGetPlacesToLoading();
     EasyDebounce.debounce(
-      'map-search',
+      _debounceKey,
       const Duration(milliseconds: 280),
       () {
         if (!mounted) return;
@@ -87,8 +115,9 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
   }
 
   void _pickPlace(final GooglePlace place) {
-    Navigator.of(context).maybePop();
+    _focusNode.unfocus();
     widget.onPlaceSelected(place);
+    Navigator.of(context).pop();
   }
 
   Future<void> _savePlace(final GooglePlace place) async {
@@ -102,10 +131,9 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
   }
 
   void _openPlaces() {
-    final navigator = Navigator.of(context);
-    final parent = navigator.context;
-    navigator.maybePop();
-    showPlacesSheet(context: parent);
+    _focusNode.unfocus();
+    widget.onManagePlaces();
+    Navigator.of(context).pop();
   }
 
   /// Every word of 3+ letters must appear in the alert's title, place or
@@ -148,6 +176,10 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
     );
     final isLoading = placesState.maybeWhen(
       loading: () => true,
+      orElse: () => false,
+    );
+    final failed = placesState.maybeWhen(
+      error: (_) => true,
       orElse: () => false,
     );
     final hazards = ref.watch(providerOfMap.select((s) => s.hazards));
@@ -204,6 +236,7 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
                         places,
                         matchingAlerts(query, hazards),
                         isLoading,
+                        failed,
                       ),
               ),
             ),
@@ -231,9 +264,11 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
                 SizedBox(width: 10.spMin),
                 Expanded(
                   child: TextField(
+                    focusNode: _focusNode,
                     controller: _controller,
                     autofocus: true,
                     onChanged: _onChanged,
+                    onSubmitted: (_) => _focusNode.unfocus(),
                     textInputAction: TextInputAction.search,
                     style: TextStyle(
                       fontSize: 16.spMin,
@@ -256,7 +291,10 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
         ),
         SizedBox(width: 4.spMin),
         TextButton(
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: () {
+            _focusNode.unfocus();
+            Navigator.of(context).pop();
+          },
           style: TextButton.styleFrom(
             foregroundColor: _muted,
             padding: EdgeInsets.symmetric(horizontal: 6.spMin),
@@ -308,7 +346,12 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
     ];
 
     return [
-      _label('YOUR PLACES'),
+      Row(
+        children: [
+          Expanded(child: _label('SAVED LOCATIONS')),
+          TextButton(onPressed: _openPlaces, child: const Text('Manage')),
+        ],
+      ),
       SizedBox(height: 8.spMin),
       _group(rows),
       SizedBox(height: 14.spMin),
@@ -331,9 +374,23 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
     final List<GooglePlace> places,
     final List<Hazard> alerts,
     final bool isLoading,
+    final bool failed,
   ) {
     final nothing = alerts.isEmpty && places.isEmpty;
     return [
+      if (failed) ...[
+        _note(
+          'Places could not be loaded. Check your connection and try again.',
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () =>
+                ref.read(providerOfPlacesForMap.notifier).getPlaces(),
+            child: const Text('Retry'),
+          ),
+        ),
+      ],
       if (alerts.isNotEmpty) ...[
         _label('ALERTS MATCHING “${query.toUpperCase()}”'),
         SizedBox(height: 8.spMin),
@@ -343,7 +400,7 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
         ],
         SizedBox(height: 6.spMin),
       ],
-      if (places.isNotEmpty) ...[
+      if (places.isNotEmpty && !failed && !isLoading) ...[
         _label('PLACES'),
         SizedBox(height: 8.spMin),
         _group([
@@ -357,7 +414,7 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
         ]),
         SizedBox(height: 14.spMin),
       ],
-      if (nothing && !isLoading) ...[
+      if (nothing && !isLoading && !failed) ...[
         _note(
           'Nothing matches “$query” yet. Try a suburb, a road or a word '
           'from the alert.',

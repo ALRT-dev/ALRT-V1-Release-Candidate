@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hazard_app/features/auth/providers/auth_provider.dart';
 import 'package:hazard_app/features/auth/providers/states/auth_provider_state.dart';
+import 'package:hazard_app/features/auth/views/screens/auth_screen.dart';
 import 'package:hazard_app/features/auth/views/screens/forgot_password_screen.dart';
 import 'package:hazard_app/features/shared/extensions/context_extension.dart';
 import 'package:hazard_app/others/app_colors.dart';
@@ -13,9 +14,16 @@ import 'package:go_router/go_router.dart';
 /// `/api/auth/email-password/login` and `/register` endpoints via the auth
 /// provider, then lands on the app wrapper exactly like the OAuth flows.
 class EmailAuthScreen extends ConsumerStatefulWidget {
-  const EmailAuthScreen({super.key});
+  const EmailAuthScreen({
+    super.key,
+    this.initiallyRegister = false,
+    this.testOnly = false,
+  });
 
-  static const route = '/email-auth';
+  static const route = '/test/email-auth';
+
+  final bool initiallyRegister;
+  final bool testOnly;
 
   @override
   ConsumerState<EmailAuthScreen> createState() => _EmailAuthScreenState();
@@ -28,6 +36,20 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
 
   bool _isRegister = false;
   bool _obscure = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _isRegister = widget.initiallyRegister;
+  }
+
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AuthScreen.route);
+    }
+  }
 
   @override
   void dispose() {
@@ -73,6 +95,7 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black),
+        leading: BackButton(onPressed: _back),
       ),
       body: SafeArea(
         child: Center(
@@ -86,6 +109,27 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.testOnly) ...[
+                      Text(
+                        'TEST ONLY',
+                        style: TextStyle(
+                          fontSize: 12.spMin,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.sectionLabel,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      SizedBox(height: 8.spMin),
+                      Text(
+                        'Create a separate account to try the real onboarding. '
+                        'Use a new made-up address ending in @email.test and a '
+                        'password you only use here (at least 6 characters). '
+                        'No verification email is needed. Your usual account '
+                        'will stay unchanged. Keep these details to sign in again.',
+                        style: TextStyle(fontSize: 14.spMin, height: 1.4),
+                      ),
+                      SizedBox(height: 20.spMin),
+                    ],
                     Text(
                       _isRegister ? 'Create your account' : 'Welcome back',
                       style: TextStyle(
@@ -125,21 +169,22 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                       obscureText: _obscure,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
-                      decoration: _fieldDecoration(
-                        'Password',
-                        Icons.lock_outline,
-                      ).copyWith(
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 20.spMin,
+                      decoration:
+                          _fieldDecoration(
+                            'Password',
+                            Icons.lock_outline,
+                          ).copyWith(
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                size: 20.spMin,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscure = !_obscure),
+                            ),
                           ),
-                          onPressed: () =>
-                              setState(() => _obscure = !_obscure),
-                        ),
-                      ),
                       validator: (value) {
                         final v = value ?? '';
                         if (v.isEmpty) return 'Enter your password';
@@ -149,15 +194,14 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                         return null;
                       },
                     ),
-                    if (!_isRegister) ...[
+                    if (!_isRegister && !widget.testOnly) ...[
                       SizedBox(height: 8.spMin),
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton(
                           onPressed: isLoading
                               ? null
-                              : () =>
-                                    context.push(ForgotPasswordScreen.route),
+                              : () => context.push(ForgotPasswordScreen.route),
                           child: Text(
                             'Forgot password?',
                             style: TextStyle(
@@ -216,6 +260,8 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                         ),
                       ),
                     ),
+                    if (widget.testOnly)
+                      TextButton(onPressed: _back, child: const Text('Cancel')),
                   ],
                 ),
               ),

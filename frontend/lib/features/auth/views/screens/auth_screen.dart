@@ -7,6 +7,8 @@ import 'package:flutter_svg/svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hazard_app/features/auth/providers/auth_provider.dart';
 import 'package:hazard_app/features/auth/providers/states/auth_provider_state.dart';
+import 'package:hazard_app/features/auth/utils/test_email_auth.dart';
+import 'package:hazard_app/features/auth/views/screens/email_auth_screen.dart';
 import 'package:hazard_app/features/shared/extensions/context_extension.dart';
 import 'package:hazard_app/features/shared/extensions/widget_extension.dart';
 import 'package:hazard_app/features/shared/extensions/num_sized_box_extension.dart';
@@ -126,6 +128,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ),
           ),
         ),
+        if (ref.watch(providerOfTestEmailAuthEnabled)) ...[
+          12.hSizedBox,
+          _buildTestEmailEntry(),
+        ],
         14.hSizedBox,
         Text(
           'Not an emergency service. In danger? Call your local emergency '
@@ -176,19 +182,44 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         ),
         8.hSizedBox,
         Text(
-          'An account keeps your places, settings and points across '
-          'phones. ALRT never creates or stores a password: you sign in '
-          'with Apple, Google or Microsoft.',
+          ref.watch(providerOfTestEmailAuthEnabled)
+              ? 'An account keeps your places, settings and points across '
+                    'phones. Sign in with Apple, Google or Microsoft, or '
+                    'create a separate TEST account below.'
+              : 'An account keeps your places, settings and points across '
+                    'phones. ALRT never creates or stores a password: you sign in '
+                    'with Apple, Google or Microsoft.',
           style: TextStyle(color: _muted, fontSize: 15.spMin, height: 1.5),
         ),
         18.hSizedBox,
         _buildAuthButtons(),
+        if (ref.watch(providerOfTestEmailAuthEnabled)) ...[
+          12.hSizedBox,
+          _buildTestEmailEntry(),
+        ],
         const Spacer(),
         24.hSizedBox,
         _buildTermsAndPrivacySection(),
         24.hSizedBox,
       ],
     ).pX(20.0);
+  }
+
+  Widget _buildTestEmailEntry() {
+    return OutlinedButton(
+      onPressed: () => context.push(EmailAuthScreen.route),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: _ink,
+        minimumSize: const Size.fromHeight(48),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        side: const BorderSide(color: _line),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      child: const Text(
+        'TEST ONLY: Create a test account',
+        textAlign: TextAlign.center,
+      ),
+    );
   }
 
   /// The boards' primary button: 54 px, radius 14, the brand gradient.
@@ -263,7 +294,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         style: OutlinedButton.styleFrom(
           backgroundColor: dark ? _ink : Colors.white,
           foregroundColor: foreground,
-          side: dark ? BorderSide.none : const BorderSide(color: _line, width: 1.5),
+          side: dark
+              ? BorderSide.none
+              : const BorderSide(color: _line, width: 1.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14.r),
           ),

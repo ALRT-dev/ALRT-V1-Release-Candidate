@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hazard_app/features/shared/extensions/num_sized_box_extension.dart';
 import 'package:hazard_app/features/shared/extensions/widget_extension.dart';
 import 'package:hazard_app/features/shared/models/hazard_category_model.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
 import 'package:hazard_app/features/shared/views/widgets/category_filter_chip.dart';
 import 'package:hazard_app/features/shared/views/widgets/category_glyph.dart';
 import 'package:hazard_app/others/app_colors.dart';
@@ -51,7 +54,8 @@ class CategoryGridPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allOn = categories.isNotEmpty &&
+    final allOn =
+        categories.isNotEmpty &&
         categories.every((c) => selectedIds.contains(c.id));
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -89,7 +93,8 @@ class CategoryGridPicker extends StatelessWidget {
   /// tile off goes back to All, so the tiles never show nothing selected
   /// while everything is in fact shown.
   void _toggle(final HazardCategory category) {
-    final wouldEmpty = !allowNone &&
+    final wouldEmpty =
+        !allowNone &&
         selectedIds.length == 1 &&
         selectedIds.contains(category.id);
     if (wouldEmpty) {
@@ -104,48 +109,58 @@ class CategoryGridPicker extends StatelessWidget {
       button: true,
       selected: allOn,
       label: 'All categories',
-      child: Container(
-        height: 52.spMin,
-        padding: EdgeInsets.symmetric(horizontal: 12.spMin),
-        decoration: BoxDecoration(
-          color: allOn
-              ? AppColors.green.withValues(alpha: 0.10)
-              : AppColors.extraLightGrey,
-          borderRadius: BorderRadius.circular(14.spMin),
-          border: Border.all(
-            color: allOn ? AppColors.green : AppColors.lightGrey,
-            width: allOn ? 1.5 : 1.0,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(LucideIcons.layoutGrid, size: 22.spMin, color: AppColors.ink),
-            10.wSizedBox,
-            Expanded(
-              child: Text(
-                'All categories',
-                style: TextStyle(
-                  fontSize: 14.spMin,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                ),
+      child:
+          Container(
+            constraints: BoxConstraints(minHeight: math.max(48.0, 52.spMin)),
+            padding: EdgeInsets.symmetric(
+              horizontal: 12.spMin,
+              vertical: 8.spMin,
+            ),
+            decoration: BoxDecoration(
+              color: allOn
+                  ? AppColors.green.withValues(alpha: 0.10)
+                  : AppColors.extraLightGrey,
+              borderRadius: BorderRadius.circular(
+                AlertControlStyle.badgeRadius.spMin,
+              ),
+              border: Border.all(
+                color: allOn ? AppColors.green : AppColors.lightGrey,
+                width: allOn ? 1.5 : 1.0,
               ),
             ),
-            Icon(
-              allOn
-                  ? Icons.check_circle_rounded
-                  : Icons.radio_button_unchecked_rounded,
-              color: allOn ? AppColors.green : AppColors.lightGrey,
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.layoutGrid,
+                  size: 22.spMin,
+                  color: AppColors.ink,
+                ),
+                10.wSizedBox,
+                Expanded(
+                  child: Text(
+                    'All categories',
+                    style: TextStyle(
+                      fontSize: 14.spMin,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+                Icon(
+                  allOn
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: allOn ? AppColors.green : AppColors.lightGrey,
+                ),
+              ],
             ),
-          ],
-        ),
-      ).onPressed(() {
-        if (allOn) {
-          if (allowNone) onClearAll?.call();
-          return;
-        }
-        onSelectAll();
-      }),
+          ).onPressed(() {
+            if (allOn) {
+              if (allowNone) onClearAll?.call();
+              return;
+            }
+            onSelectAll();
+          }),
     );
   }
 
@@ -163,13 +178,18 @@ class CategoryGridPicker extends StatelessWidget {
       child: Opacity(
         opacity: isSelected ? 1.0 : 0.5,
         child: Container(
-          height: 52.spMin,
-          padding: EdgeInsets.symmetric(horizontal: 10.spMin),
+          constraints: BoxConstraints(minHeight: math.max(48.0, 52.spMin)),
+          padding: EdgeInsets.symmetric(
+            horizontal: 10.spMin,
+            vertical: 8.spMin,
+          ),
           decoration: BoxDecoration(
             color: isSelected
                 ? color.withValues(alpha: 0.10)
                 : AppColors.extraLightGrey,
-            borderRadius: BorderRadius.circular(14.spMin),
+            borderRadius: BorderRadius.circular(
+              AlertControlStyle.badgeRadius.spMin,
+            ),
             border: Border.all(
               color: isSelected ? color : AppColors.lightGrey,
               width: isSelected ? 1.5 : 1.0,
@@ -182,8 +202,6 @@ class CategoryGridPicker extends StatelessWidget {
               Expanded(
                 child: Text(
                   name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12.5.spMin,
                     height: 1.2,

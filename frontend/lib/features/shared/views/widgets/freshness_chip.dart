@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
 
 /// "Live · updated 2 min ago" — how recently this alert was actually
 /// touched.
@@ -32,7 +33,10 @@ class FreshnessChip extends StatefulWidget {
   static const liveWindow = Duration(minutes: 60);
 
   /// The newest real timestamp we hold, or null if we hold none.
-  static DateTime? freshest(final DateTime? updatedAt, final DateTime? createdAt) {
+  static DateTime? freshest(
+    final DateTime? updatedAt,
+    final DateTime? createdAt,
+  ) {
     if (updatedAt == null) return createdAt;
     if (createdAt == null) return updatedAt;
     return createdAt.isAfter(updatedAt) ? createdAt : updatedAt;
@@ -96,14 +100,17 @@ class _FreshnessChipState extends State<FreshnessChip> {
     final text = isLive ? 'Live · updated $label' : 'Updated $label';
 
     final ink = isLive ? const Color(0xFF14804A) : const Color(0xFF6B6875);
-    final background =
-        isLive ? const Color(0xFFE7F6EE) : const Color(0xFFF1F0F3);
+    final background = isLive
+        ? const Color(0xFFE7F6EE)
+        : const Color(0xFFF1F0F3);
 
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8.spMin, vertical: 3.spMin),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(
+          AlertControlStyle.badgeRadius.spMin,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -119,12 +126,14 @@ class _FreshnessChipState extends State<FreshnessChip> {
             ),
             SizedBox(width: 5.spMin),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 10.5.spMin,
-              fontWeight: FontWeight.w700,
-              color: ink,
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 10.5.spMin,
+                fontWeight: FontWeight.w700,
+                color: ink,
+              ),
             ),
           ),
         ],

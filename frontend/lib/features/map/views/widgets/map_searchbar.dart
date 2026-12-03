@@ -157,6 +157,7 @@ class _MapSearchbarState extends ConsumerState<MapSearchbar> {
       );
     } finally {
       _sheetOpen = false;
+      if (mounted) FocusManager.instance.primaryFocus?.unfocus();
     }
     if (!mounted) return;
     // Keep the bar's text in step with what was typed in the sheet.
@@ -169,6 +170,7 @@ class _MapSearchbarState extends ConsumerState<MapSearchbar> {
       focusNode: _searchFocusNode,
       controller: _searchController,
       readOnly: true,
+      canRequestFocus: false,
       showCursor: false,
       onTap: _openSearchSheet,
       textAlignVertical: TextAlignVertical.center,
@@ -406,9 +408,9 @@ class _MapSearchbarState extends ConsumerState<MapSearchbar> {
     // move camera to the selected place
     ref
         .read(providerOfMap.notifier)
-        .animateTo(
+        .focusOnPosition(
           position: LatLng(place.latitude, place.longitude),
-          zoom: 20.0,
+          zoom: 14.0,
         );
 
     // add a marker to the selected place
