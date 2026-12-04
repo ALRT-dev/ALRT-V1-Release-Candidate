@@ -1,5 +1,7 @@
 # ALRT — Handover for Matt
 
+**Superseded on 5 December 2026.** Use [the current technical audit and handover](docs/handovers/2026-12-05/README.md). This older text contains stale branch, entitlement, allowance, widget and release-readiness claims. It is retained as historical context and must not be used as current operational instructions.
+
 *Plain-terms overview of what ALRT is, what the current test build does, and how to build and test it.*
 
 ---
