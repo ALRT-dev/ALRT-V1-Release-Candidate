@@ -1,3 +1,5 @@
+import 'package:hazard_app/features/shared/utils/native_impact_display.dart';
+
 /// Bundled event pictograms (bushfire, flood, crash...) that are allowed on
 /// the map pin.
 ///
@@ -584,26 +586,72 @@ abstract final class EventIconAssets {
   static const Map<String, String> defaults = <String, String>{
     'coastalHazard': 'oceanHazard',
     'hazardousSurf': 'oceanHazard',
+    // The vehicleFire files are generic exclamation placeholders. Reuse
+    // existing fire artwork until a specific vehicle-fire picture exists.
+    'vehicleFire': 'otherFire',
   };
+
+  /// Shared order for map pins and alert artwork. Category labels are kept
+  /// separate: a parent group's cloud must not replace a bushfire pictogram.
+  static Iterable<String> candidates({
+    required final bool isAws,
+    required final String bandName,
+    final String? categoryId,
+    final String? parentId,
+    final String? templateIconCategoryId,
+  }) sync* {
+    final family = isAws ? 'aws' : 'non_aws';
+    final band = isAws && bandName == 'info' ? 'monitor' : bandName;
+    for (final id in <String?>[
+      templateIconCategoryId,
+      overrides[categoryId],
+      defaults[categoryId],
+      categoryId,
+      parentId,
+    ]) {
+      if (id != null) yield '$family/${id}_$band';
+    }
+  }
 
   /// GDACS pictogram (diamond in the GDACS level colour) for a title such as
   /// "Orange earthquake alert in Japan". Null when hazard or level is unclear.
-  static String? gdacsName(final String? title) {
-    final t = (title ?? '').toLowerCase();
-    final level = RegExp(r'\b(green|orange|red)\b').firstMatch(t)?.group(1);
+  static String? gdacsName(
+    final String? title, {
+    final String? categoryId,
+    final String? nativeLevel,
+  }) {
+    // Published incident ids and native levels win. Legacy titles are read
+    // only from the heading, never from a place such as Hurricane, Utah.
+    final heading = RegExp(
+      r'^(green|orange|red)\s+(.+?)\s+alert\b',
+    ).firstMatch((title ?? '').trim().toLowerCase());
+    final level = resolveGdacsNativeLevel(nativeLevel, issuedTitle: title);
     if (level == null) return null;
     const words = {
-      'cyclone': 'cyclone', 'hurricane': 'cyclone', 'typhoon': 'cyclone',
-      'tropical storm': 'cyclone', 'earthquake': 'earthquake', 'quake': 'earthquake',
-      'drought': 'drought', 'flood': 'flood', 'volcano': 'volcano',
-      'volcanic': 'volcano', 'heat': 'heat', 'snow': 'snow', 'cold': 'snow',
-      'tsunami': 'tsunami', 'wildfire': 'wildfire', 'forest fire': 'wildfire',
+      'cyclone': 'cyclone',
+      'hurricane': 'cyclone',
+      'typhoon': 'cyclone',
+      'tropical storm': 'cyclone',
+      'tropical cyclone': 'cyclone',
+      'earthquake': 'earthquake',
+      'quake': 'earthquake',
+      'drought': 'drought',
+      'flood': 'flood',
+      'volcano': 'volcano',
+      'volcanic': 'volcano',
+      'heat': 'heat',
+      'snow': 'snow',
+      'cold': 'snow',
+      'tsunami': 'tsunami',
+      'wildfire': 'wildfire',
+      'forest fire': 'wildfire',
       'fire': 'wildfire',
+      'bushfire': 'wildfire',
+      'volcanicactivity': 'volcano',
+      'extremeheat': 'heat',
     };
-    for (final e in words.entries) {
-      if (t.contains(e.key)) return 'gdacs/${e.value}_$level';
-    }
-    return null;
+    final kind = words[categoryId?.toLowerCase()] ?? words[heading?.group(2)];
+    return kind == null ? null : 'gdacs/${kind}_$level';
   }
 
   /// The bitmap map key for a bundled asset such as `aws/bushfire_action`.

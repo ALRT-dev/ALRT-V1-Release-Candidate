@@ -1300,7 +1300,6 @@ class MapProvider extends StateNotifier<MapProviderState> {
     HazardCorridor? closestCorridor;
     double minDistance = double.infinity;
     if (corridors.isNotEmpty) {
-
       for (final corridor in corridors) {
         final distanceToCenter = calculateDistanceInMeters(
           user.latitude,
@@ -1948,7 +1947,8 @@ class MapProvider extends StateNotifier<MapProviderState> {
     final FamilyMember member,
     final double scale,
   ) async {
-    final cacheKey = '${member.id}_${member.initials}_${member.profilePictureUrl}_$scale';
+    final cacheKey =
+        '${member.id}_${member.initials}_${member.profilePictureUrl}_$scale';
     final cached = _familyPinBitmapCache[cacheKey];
     if (cached != null) return cached;
 
@@ -2093,7 +2093,8 @@ class MapProvider extends StateNotifier<MapProviderState> {
     final Map<String, BitmapDescriptor> markerBitmaps,
   ) async {
     if (hazard.isAlrtIntel) {
-      final shield = await _getIntelShieldBitmap(hazard);
+      final shield =
+          await templateMarker(hazard) ?? await _getIntelShieldBitmap(hazard);
       if (shield != null) return shield;
     }
     if (hazard.isUserReported) {
@@ -2104,8 +2105,7 @@ class MapProvider extends StateNotifier<MapProviderState> {
     // first, as on the live app. A template-coloured bare shape has no
     // pictogram, so it is only the fallback when no artwork resolved.
     final artwork = hazard.getMarkerBitmapDescriptor(markerBitmaps);
-    if (artwork != null &&
-        !_isBareShapePin(artwork, hazard, markerBitmaps)) {
+    if (artwork != null && !_isBareShapePin(artwork, hazard, markerBitmaps)) {
       return artwork;
     }
     return await templateMarker(hazard) ?? artwork;

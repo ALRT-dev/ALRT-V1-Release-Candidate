@@ -171,9 +171,7 @@ class _CommonHazardsListItemState extends ConsumerState<CommonHazardsListItem> {
     return Consumer(
       builder: (context, ref, child) {
         final hazard = ref.watch(provider.select((value) => value.hazard));
-        final bandColor = hazard?.isGdacs == true
-            ? AlertCardStyle.gdacsShapeColor(hazard?.nativeWarningLevel)
-            : (hazard?.color ?? AppColors.info);
+        final bandColor = hazard?.color ?? AppColors.info;
         return Container(
           width: double.infinity,
           height: AlertCardStyle.feedBandStripHeight.spMin,
@@ -209,6 +207,9 @@ class _CommonHazardsListItemState extends ConsumerState<CommonHazardsListItem> {
         } else if (hazard.isAlrtIntel) {
           label = 'ALRT ASSESSMENT';
           labelInk = AlertCardStyle.labelInkNeutral;
+        } else if (hazard.nativeImpactDisplay case final impact?) {
+          label = impact.label.toUpperCase();
+          labelInk = AlertCardStyle.labelInkNeutral;
         } else if (hazard.isGlobalHumanitarian) {
           label = 'GDACS';
           labelInk = AlertCardStyle.labelInkNeutral;
@@ -231,9 +232,7 @@ class _CommonHazardsListItemState extends ConsumerState<CommonHazardsListItem> {
                 isOfficial: isOfficial,
                 isGlobalHumanitarian: hazard.isGlobalHumanitarian,
                 isAlrtIntel: hazard.isAlrtIntel,
-                color: hazard.isGdacs
-                    ? AlertCardStyle.gdacsShapeColor(hazard.nativeWarningLevel)
-                    : hazard.color,
+                color: hazard.color,
                 // Was 14: too small to read (phone review, 14 Oct 2026).
                 size: 20.spMin,
               );
@@ -434,12 +433,12 @@ class _CommonHazardsListItemState extends ConsumerState<CommonHazardsListItem> {
             fragments.add(sourceName);
           }
         }
-        
+
         // Add "Posted X ago" timestamp
         if (hazard.createdAt != null) {
           fragments.add('Posted ${hazard.createdAt!.timeAgo}');
         }
-        
+
         if (distanceText != null) fragments.add(distanceText);
         if (fragments.isEmpty) return const SizedBox.shrink();
 

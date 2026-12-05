@@ -11,8 +11,9 @@ final _templateMarkers = <String, BitmapDescriptor>{};
 Future<BitmapDescriptor?> templateMarker(Hazard hazard) async {
   final color = hazard.templateBandColor;
   if (color == null ||
-      hazard.templateIconCategoryId != null ||
-      hazard.fireStatus != null) {
+      (!hazard.isAlrtIntel &&
+          (hazard.templateIconCategoryId != null ||
+              hazard.fireStatus != null))) {
     return null;
   }
   final key = '${hazard.effectiveMapShape.name}_${color.toARGB32()}';

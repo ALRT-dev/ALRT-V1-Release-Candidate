@@ -16,7 +16,10 @@ import 'package:hazard_app/features/shared/models/app_user_model.dart';
 import 'package:hazard_app/features/shared/models/hazard_model.dart';
 import 'package:hazard_app/features/shared/models/hazard_category_model.dart';
 import 'package:hazard_app/features/shared/models/hazard_source_model.dart';
+import 'package:hazard_app/features/shared/enums/hazard_severity_band_types.dart';
 import 'package:hazard_app/features/shared/providers/logged_in_user_provider.dart';
+import 'package:hazard_app/features/shared/providers/followed_alerts_provider.dart';
+import 'package:hazard_app/features/subscription/providers/alrt_plus_provider.dart';
 import 'package:hazard_app/features/shared/providers/view_hazard_provider.dart';
 import 'package:hazard_app/features/shared/providers/states/view_hazard_provider_state.dart';
 import 'package:hazard_app/features/shared/views/screens/view_hazard_screen.dart';
@@ -24,6 +27,11 @@ import 'package:hazard_app/others/app_theme.dart';
 import 'screenshot_fonts.dart';
 
 final enabled = Platform.environment['ALRT_SCREENSHOTS'] == '1';
+
+class FixtureFollowState extends FollowedAlertsNotifier {
+  @override
+  Set<String> build() => const {};
+}
 
 class FixtureAlertProvider extends ViewHazardProvider {
   FixtureAlertProvider(Ref ref, Hazard hazard)
@@ -57,6 +65,7 @@ void main() {
     'no-group',
     'smoke-report',
     'crash',
+    'usgs-green',
   ]) {
     final generic = kind == 'fire';
     final smoke = kind == 'smoke';
@@ -75,7 +84,9 @@ void main() {
       final sparseContent = sparse
           ? fixtures[kind] as Map<String, dynamic>
           : null;
-      final category = kind == 'smoke-report'
+      final category = kind == 'usgs-green'
+          ? 'earthquake'
+          : kind == 'smoke-report'
           ? 'smoke'
           : kind == 'crash'
           ? 'crash'
@@ -93,7 +104,7 @@ void main() {
           : generic
           ? 'Bassendean'
           : 'Scarborough';
-      final hazard = Hazard(
+      var hazard = Hazard(
         id: 'fixture-$category',
         title: sparse
             ? (sparseContent!['title'] as String)
@@ -178,6 +189,35 @@ void main() {
                     'Incident Type: ${generic ? 'Fire' : 'Bushfire'}\nLocation: $place',
               },
       );
+      if (kind == 'usgs-green') {
+        hazard = hazard.copyWith(
+          title: 'Earthquake display test',
+          locationName: 'Example region',
+          category: const HazardCategory(
+            id: 'earthquake',
+            name: 'Earthquake',
+            parentId: 'weatherAndEnvironment',
+          ),
+          source: const HazardSource(
+            id: 'earthquakeUsgs',
+            name: 'USGS Earthquake Hazards Program',
+          ),
+          nativeWarningLevel: 'green',
+          severityBand: HazardSeverityBand.monitor,
+          isAwsCompliant: false,
+          contentDetails: {
+            'schemaVersion': 1,
+            'nativeLevel': 'green',
+            'facts': ['Example earthquake data for interface testing.'],
+            'officialActions': <String>[],
+            'alrtSuggestions': <String>[],
+            'profileGuidance': <Object>[],
+            'profileGuidancePolicy': 'publishedSourcePlanning',
+            'originalSourceText':
+                'Display fixture only. Not a live earthquake report.',
+          },
+        );
+      }
       await tester.binding.setSurfaceSize(const Size(390, 2400));
       tester.view.physicalSize = const Size(780, 4800);
       tester.view.devicePixelRatio = 2;
@@ -190,6 +230,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerOfFollowedAlerts.overrideWith(FixtureFollowState.new),
+            providerOfAlrtPlus.overrideWith((ref) async => false),
             providerOfLoggedInUser.overrideWith(
               (ref) => const AppUser(id: 'viewer'),
             ),

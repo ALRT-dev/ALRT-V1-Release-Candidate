@@ -2,6 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hazard_app/features/shared/utils/event_icon_assets.dart';
 
 void main() {
+  test('GDACS artwork uses the incident heading, never words in its place', () {
+    expect(
+      EventIconAssets.gdacsName('Red earthquake alert in Hurricane, Utah'),
+      'gdacs/earthquake_red',
+    );
+    expect(EventIconAssets.gdacsName('Orange alert in Flood Creek'), isNull);
+  });
   test('official fire pins load their own art at every band', () {
     for (final category in ['bushfire', 'fireAlarm']) {
       for (final band in ['info', 'monitor', 'action', 'critical']) {

@@ -17,6 +17,7 @@ import 'package:hazard_app/features/shared/models/hazard_category_model.dart';
 import 'package:hazard_app/features/shared/models/hazard_source_model.dart';
 import 'package:hazard_app/features/shared/models/s3_media_model.dart';
 import 'package:hazard_app/features/shared/utils/event_icon_assets.dart';
+import 'package:hazard_app/features/shared/utils/native_impact_display.dart';
 
 part 'hazard_model.freezed.dart';
 part 'hazard_model.g.dart';
@@ -163,8 +164,10 @@ abstract class Hazard with _$Hazard {
     // A place or a sentence is not an action statement.
     if (words.isEmpty ||
         words.length > 40 ||
-        RegExp(r'\b(for|in|near|parts of)\b', caseSensitive: false)
-            .hasMatch(words)) {
+        RegExp(
+          r'\b(for|in|near|parts of)\b',
+          caseSensitive: false,
+        ).hasMatch(words)) {
       return null;
     }
     final lower = words.toLowerCase();
@@ -218,7 +221,11 @@ abstract class Hazard with _$Hazard {
   /// Category navigation uses the owner's seven main groups. Incident names
   /// remain separate, for titles, exact hazard artwork and guidance matching.
   String get displayMainCategoryName {
-    final mainId = category?.parentId ?? category?.parent?.id ?? category?.id ?? categoryId;
+    final mainId =
+        category?.parentId ??
+        category?.parent?.id ??
+        category?.id ??
+        categoryId;
     // An unknown parent shows the incident's own name, never a placeholder.
     return categoryPillNames[mainId] ?? displayCategoryName;
   }
@@ -393,6 +400,15 @@ abstract class Hazard with _$Hazard {
   /// band system — they are carried verbatim via [nativeWarningLevel].
   bool get isGdacs => source?.id == 'gdacsGlobal';
 
+  NativeImpactDisplay? get nativeImpactDisplay =>
+      isUserReported || isAwsCompliant == true || isAlrtIntel
+      ? null
+      : NativeImpactDisplay.resolve(
+          source?.id,
+          displayWarningLevel,
+          issuedTitle: title,
+        );
+
   /// ALRT's own assessment: the shield.
   ///
   /// Driven entirely by the source registry the backend already keeps, so
@@ -433,6 +449,11 @@ abstract class Hazard with _$Hazard {
   BitmapDescriptor? getMarkerBitmapDescriptor(
     Map<String, BitmapDescriptor> bitmapMap,
   ) {
+    // A category's official diamond must never override the ALRT source's
+    // shield, including when a published template chooses an event picture.
+    if (!isUserReported && isAlrtIntel) {
+      return bitmapMap['shape_shield_${(severityBand ?? HazardSeverityBand.info).name}'];
+    }
     final overrideId = templateIconCategoryId;
     // Fire-status pins keep the category-specific treatment.
     // A planned burn keeps its own dotted diamond whatever its fire status.
@@ -456,9 +477,15 @@ abstract class Hazard with _$Hazard {
 
     final band = severityBand ?? HazardSeverityBand.info;
 
+    final nativeArt = nativeImpactDisplay?.artName;
+    if (nativeArt != null) {
+      final nativeBitmap = bitmapMap[EventIconAssets.bitmapKey(nativeArt)];
+      if (nativeBitmap != null) return nativeBitmap;
+    }
+
     // GDACS: a diamond in the GDACS level colour (green, orange, red).
     if (source?.id == 'gdacsGlobal') {
-      final name = EventIconAssets.gdacsName(title);
+      final name = gdacsArtName;
       final gdacsBitmap = name == null
           ? null
           : bitmapMap[EventIconAssets.bitmapKey(name)];
@@ -469,30 +496,8 @@ abstract class Hazard with _$Hazard {
     // band colour. Own category first, then its parent. Falls through to the
     // live app's category artwork when there is no picture for this event.
     if (!isUserReported) {
-      final eventIds = <String>[
-        // A published alert template's chosen icon family comes first.
-        if (overrideId != null) overrideId,
-        // The admin portal's chosen icon for this category comes next.
-        if (categoryId != null && EventIconAssets.overrides[categoryId] != null)
-          EventIconAssets.overrides[categoryId]!,
-        if (categoryId != null && EventIconAssets.defaults[categoryId] != null)
-          EventIconAssets.defaults[categoryId]!,
-        if (categoryId != null) categoryId!,
-        if (category?.parentId != null) category!.parentId!,
-      ];
-      for (final id in eventIds) {
-        final eventBitmap =
-            bitmapMap[EventIconAssets.lookupKey(
-              isAws: isAwsCompliant == true,
-              categoryId: id,
-              // AWS has three levels only (Advice, Watch and Act, Emergency
-              // Warning), so an Info band on an AWS alert shows the Advice
-              // (yellow) picture. There is no AWS Info triangle.
-              bandName:
-                  (isAwsCompliant == true && band == HazardSeverityBand.info)
-                  ? HazardSeverityBand.monitor.name
-                  : band.name,
-            )];
+      for (final name in eventArtCandidates) {
+        final eventBitmap = bitmapMap[EventIconAssets.bitmapKey(name)];
         if (eventBitmap != null) return eventBitmap;
       }
     }
@@ -520,6 +525,21 @@ abstract class Hazard with _$Hazard {
     return bitmapMap['shape_${effectiveMapShape.name}_${band.name}'];
   }
 
+  /// Exact event artwork candidates, shared by the map and every alert card.
+  Iterable<String> get eventArtCandidates => EventIconAssets.candidates(
+    isAws: isAwsCompliant == true,
+    bandName: (severityBand ?? HazardSeverityBand.info).name,
+    categoryId: categoryId ?? category?.id,
+    parentId: category?.parentId ?? category?.parent?.id,
+    templateIconCategoryId: templateIconCategoryId,
+  );
+
+  String? get gdacsArtName => EventIconAssets.gdacsName(
+    title,
+    categoryId: categoryId ?? category?.id,
+    nativeLevel: displayWarningLevel,
+  );
+
   /// The color associated with the hazard's severity band.
   Color get color {
     // If the hazard is user-reported, use the user report status color
@@ -532,6 +552,8 @@ abstract class Hazard with _$Hazard {
     if (isAwsCompliant == true) {
       return severityBand?.colorAws ?? HazardSeverityBand.info.colorAws;
     }
+
+    if (nativeImpactDisplay case final impact?) return impact.color;
 
     if (templateBandColor != null) return templateBandColor!;
     // Otherwise, use non-AWS colors
