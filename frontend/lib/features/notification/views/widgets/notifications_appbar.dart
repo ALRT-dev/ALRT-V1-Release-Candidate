@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hazard_app/features/ask_alrt/views/ask_alrt_sheet.dart';
 import 'package:hazard_app/features/map/providers/map_provider.dart';
+import 'package:hazard_app/features/map/views/widgets/places_sheet.dart';
 import 'package:hazard_app/features/notification/providers/alerts_display_provider.dart';
 import 'package:hazard_app/features/notification/providers/notifications_feed_provider.dart';
 import 'package:hazard_app/features/notification/views/screens/push_inbox_screen.dart';
@@ -41,24 +42,26 @@ class _NotificationsAppBarState extends ConsumerState<NotificationsAppBar> {
       leading: const SizedBox.shrink(),
       leadingWidth: 0,
       titleSpacing: 20.spMin,
-      toolbarHeight: 80.spMin,
+      toolbarHeight: 64.spMin,
       centerTitle: false,
-      title: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Alerts',
-            style: TextStyle(
-              color: AppColors.ink,
-              fontSize: 28.spMin,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-            ),
-          ),
-          SizedBox(height: 4.spMin),
-          _savedLocationsPill(),
-        ],
+      title: Text(
+        'Alerts',
+        style: TextStyle(
+          color: AppColors.ink,
+          fontSize: 28.spMin,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      bottom: PreferredSize(
+        preferredSize: Size.fromHeight(
+          (_stackManage(context) ? 108.spMin : 60.spMin) *
+              MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0),
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20.spMin, 0, 20.spMin, 8.spMin),
+          child: _locationViews(),
+        ),
       ),
       // Feed board: Ask ALRT, the notifications inbox, then Filters.
       actions: [
@@ -88,44 +91,83 @@ class _NotificationsAppBarState extends ConsumerState<NotificationsAppBar> {
 
   static const _askWash = Color(0xFFFFF1E8);
 
-  /// Pill toggle that switches the Alerts list between all map-visible alerts
-  /// and only those inside the user's saved-location subscription boxes.
-  Widget _savedLocationsPill() {
+  bool _stackManage(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 380 ||
+      MediaQuery.textScalerOf(context).scale(1) > 1.25;
+
+  /// Explicit destinations instead of an ambiguous single toggle.
+  Widget _locationViews() {
     return Consumer(
       builder: (context, ref, _) {
         final active = ref.watch(providerOfShowSavedLocationsOnly);
-        return GestureDetector(
-          onTap: () {
-            final next = !active;
-            ref.read(providerOfShowSavedLocationsOnly.notifier).state = next;
-            if (next) {
-              ref
-                  .read(providerOfNotificationsFeed.notifier)
-                  .getNotificationsFeedHazards(silent: true);
-            }
-          },
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 12.spMin,
-              vertical: 5.spMin,
-            ),
-            decoration: BoxDecoration(
-              color: active ? AppColors.ink : AppColors.white,
-              borderRadius: BorderRadius.circular(20.spMin),
-              border: Border.all(
-                color: active ? AppColors.ink : AppColors.lightGrey,
+        void select(bool saved) {
+          if (saved == active) return;
+          FocusManager.instance.primaryFocus?.unfocus();
+          ref.read(providerOfShowSavedLocationsOnly.notifier).state = saved;
+          if (saved) {
+            ref
+                .read(providerOfNotificationsFeed.notifier)
+                .getNotificationsFeedHazards(silent: true);
+          }
+        }
+
+        Widget viewButton(String label, bool saved) => Expanded(
+          child: Semantics(
+            selected: active == saved,
+            button: true,
+            child: OutlinedButton(
+              onPressed: () => select(saved),
+              style: OutlinedButton.styleFrom(
+                minimumSize: Size(0, 48.spMin),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 8.spMin,
+                  vertical: 8.spMin,
+                ),
+                backgroundColor: active == saved
+                    ? AppColors.ink
+                    : AppColors.white,
+                foregroundColor: active == saved
+                    ? AppColors.white
+                    : AppColors.ink,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8.spMin),
+                ),
               ),
-            ),
-            child: Text(
-              'My saved locations',
-              style: TextStyle(
-                fontSize: 13.spMin,
-                fontWeight: FontWeight.w600,
-                color: active ? AppColors.white : AppColors.ink,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.spMin,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
         );
+        final manage = TextButton(
+          onPressed: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            showPlacesSheet(context: context);
+          },
+          child: const Text('Manage'),
+        );
+        final views = Row(
+          children: [
+            viewButton('Map area', false),
+            SizedBox(width: 8.spMin),
+            viewButton('Saved locations', true),
+            if (!_stackManage(context)) ...[SizedBox(width: 4.spMin), manage],
+          ],
+        );
+        return _stackManage(context)
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  views,
+                  Align(alignment: Alignment.centerRight, child: manage),
+                ],
+              )
+            : views;
       },
     );
   }

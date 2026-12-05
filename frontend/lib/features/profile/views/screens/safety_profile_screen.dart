@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hazard_app/features/home/views/screens/home_screen.dart';
 import 'package:hazard_app/features/profile/models/safety_cohort.dart';
 import 'package:hazard_app/features/profile/providers/safety_profile_provider.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:hazard_app/features/notification/views/widgets/accessible_alerts_section.dart';
 
@@ -115,7 +116,9 @@ class SafetyProfileScreen extends ConsumerWidget {
                     ),
                     decoration: BoxDecoration(
                       color: _sectionLabel.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(
+                        AlertControlStyle.badgeRadius.spMin,
+                      ),
                     ),
                     child: Text(
                       '${selected.length} selected',
@@ -178,50 +181,82 @@ class SafetyProfileScreen extends ConsumerWidget {
     final SafetyCohort cohort, {
     required final bool isSelected,
   }) {
-    return GestureDetector(
-      onTap: () => ref.read(providerOfSafetyProfile.notifier).toggle(cohort),
+    void toggle() => ref.read(providerOfSafetyProfile.notifier).toggle(cohort);
+    final radius = BorderRadius.circular(AlertControlStyle.badgeRadius.spMin);
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: _displayLabel(cohort),
+      onTap: toggle,
+      excludeSemantics: true,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: EdgeInsets.symmetric(horizontal: 14.spMin, vertical: 11.spMin),
+        constraints: const BoxConstraints(minHeight: 48),
         decoration: BoxDecoration(
           color: isSelected ? cohort.tintBg : Colors.white,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: radius,
           border: Border.all(
             color: isSelected ? cohort.tintInk : const Color(0xFFE3E1E8),
             width: isSelected ? 1.6 : 1,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // The cohort's colour is its permanent identity, so it shows
-            // before it is picked too: the row reads as a palette you can
-            // scan, not a wall of identical grey pills.
-            if (isSelected)
-              Icon(LucideIcons.check, size: 14.spMin, color: cohort.tintInk)
-            else
-              Container(
-                width: 10.spMin,
-                height: 10.spMin,
-                decoration: BoxDecoration(
-                  color: cohort.tintBg,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: cohort.tintInk.withValues(alpha: 0.55),
-                    width: 1.4,
-                  ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: toggle,
+            excludeFromSemantics: true,
+            borderRadius: radius,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 12.spMin,
+                  vertical: 8.spMin,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // The cohort's colour is its permanent identity, so it shows
+                    // before it is picked too: the row reads as a palette you can
+                    // scan, not a wall of identical grey pills.
+                    if (isSelected)
+                      Icon(
+                        LucideIcons.check,
+                        size: 14.spMin,
+                        color: cohort.tintInk,
+                      )
+                    else
+                      Container(
+                        width: 10.spMin,
+                        height: 10.spMin,
+                        decoration: BoxDecoration(
+                          color: cohort.tintBg,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: cohort.tintInk.withValues(alpha: 0.55),
+                            width: 1.4,
+                          ),
+                        ),
+                      ),
+                    SizedBox(width: 7.spMin),
+                    Flexible(
+                      child: Text(
+                        _displayLabel(cohort),
+                        style: TextStyle(
+                          fontSize: 13.spMin,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isSelected ? cohort.tintInk : _ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            SizedBox(width: 7.spMin),
-            Text(
-              _displayLabel(cohort),
-              style: TextStyle(
-                fontSize: 13.spMin,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected ? cohort.tintInk : _ink,
-              ),
             ),
-          ],
+          ),
         ),
       ),
     );

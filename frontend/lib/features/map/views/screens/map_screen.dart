@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
+import 'package:hazard_app/features/map/views/widgets/saved_locations_shortcut.dart';
 import 'package:hazard_app/features/home/widgets/home_tabbar.dart';
 import 'package:hazard_app/features/shared/providers/states/hazard_filters_provider_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,9 +53,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Widget build(BuildContext context) {
     // The map fills the page under the floating footer; the cards, the
     // Google logo and the finish-setup strip sit above it.
-    final footerClearance = MediaQuery.of(context).padding.bottom +
-        HomeTabbar.height -
-        20.0;
+    final footerClearance =
+        MediaQuery.of(context).padding.bottom + HomeTabbar.height - 20.0;
     return Scaffold(
       // Home no longer resizes for the keyboard on the map tab, so the
       // keyboard inset now reaches this Scaffold; resizing here would
@@ -185,6 +185,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       ).pX(20.0).pT(34.0),
                       SizedBox(height: 8.spMin),
                       const MapWarningsBanner().pX(20.0),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: const SavedLocationsShortcut().pX(20.0).pT(4.0),
+                      ),
                     ],
                   );
                 },
@@ -253,12 +257,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         // the rail (about 270) plus the strip and footer (about 90 more)
         // fit; it never rises above the search bar.
         final media = MediaQuery.of(context);
-        final footerClearance =
-            media.padding.bottom + HomeTabbar.height - 20.0;
-        final maxTop = media.size.height -
-            footerClearance -
-            270.spMin -
-            90.spMin;
+        final footerClearance = media.padding.bottom + HomeTabbar.height - 20.0;
+        final maxTop =
+            media.size.height - footerClearance - 270.spMin - 90.spMin;
         final minTop = media.padding.top + 96.spMin;
         final railTop = math.max(minTop, math.min(280.spMin, maxTop));
 

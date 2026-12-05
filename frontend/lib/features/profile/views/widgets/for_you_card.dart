@@ -5,6 +5,7 @@ import 'package:hazard_app/features/profile/models/for_you_library.dart';
 import 'package:hazard_app/features/profile/models/safety_cohort.dart';
 import 'package:hazard_app/features/profile/providers/safety_profile_provider.dart';
 import 'package:hazard_app/features/profile/views/screens/safety_profile_screen.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// The FOR YOU card on an alert: pre-written, human-reviewed guidance pinned
@@ -154,12 +155,14 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
                 ),
                 Icon(LucideIcons.lock, size: 11.spMin, color: Colors.white),
                 SizedBox(width: 4.spMin),
-                Text(
-                  'stays on your phone',
-                  style: TextStyle(
-                    fontSize: 11.spMin,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                Flexible(
+                  child: Text(
+                    'stays on your phone',
+                    style: TextStyle(
+                      fontSize: 11.spMin,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -170,59 +173,66 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
           if (hasMore)
             InkWell(
               onTap: () => setState(() => _expanded = !_expanded),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 13.spMin,
-                  vertical: 9.spMin,
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      _expanded ? 'Show less' : 'Guidance for other groups',
-                      style: TextStyle(
-                        fontSize: 11.spMin,
-                        color: const Color(0xFF6B6875),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 13.spMin,
+                    vertical: 9.spMin,
+                  ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          _expanded ? 'Show less' : 'Guidance for other groups',
+                          style: TextStyle(
+                            fontSize: 11.spMin,
+                            color: const Color(0xFF6B6875),
+                          ),
+                        ),
                       ),
-                    ),
-                    SizedBox(width: 7.spMin),
-                    if (!_expanded) ...[
-                      for (final cohort
-                          in matched.skip(maxVisibleLines).take(3))
-                        Container(
-                          width: 12.spMin,
-                          height: 12.spMin,
-                          margin: EdgeInsets.only(right: 2.spMin),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: cohort.tintBg,
-                            border: Border.all(
-                              color: cohort.tintInk,
-                              width: 1.4,
+                      SizedBox(width: 7.spMin),
+                      if (!_expanded) ...[
+                        for (final cohort
+                            in matched.skip(maxVisibleLines).take(3))
+                          Container(
+                            width: 12.spMin,
+                            height: 12.spMin,
+                            margin: EdgeInsets.only(right: 2.spMin),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: cohort.tintBg,
+                              border: Border.all(
+                                color: cohort.tintInk,
+                                width: 1.4,
+                              ),
                             ),
                           ),
-                        ),
-                      if (hiddenCount > 3)
-                        Container(
-                          margin: EdgeInsets.only(left: 3.spMin),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6.spMin,
-                            vertical: 1.spMin,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1EFE8),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '+${hiddenCount - 3}',
-                            style: TextStyle(
-                              fontSize: 9.spMin,
-                              fontWeight: FontWeight.w800,
-                              color: const Color(0xFF6B6875),
+                        if (hiddenCount > 3)
+                          Container(
+                            margin: EdgeInsets.only(left: 3.spMin),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6.spMin,
+                              vertical: 1.spMin,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF1EFE8),
+                              borderRadius: BorderRadius.circular(
+                                AlertControlStyle.profileTagRadius.spMin,
+                              ),
+                            ),
+                            child: Text(
+                              '+${hiddenCount - 3}',
+                              style: TextStyle(
+                                fontSize: 9.spMin,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF6B6875),
+                              ),
                             ),
                           ),
-                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -300,7 +310,9 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
             ),
             decoration: BoxDecoration(
               color: cohort.tintBg,
-              borderRadius: BorderRadius.circular(999),
+              borderRadius: BorderRadius.circular(
+                AlertControlStyle.profileTagRadius.spMin,
+              ),
             ),
             child: Text(
               '● ${safetyCohortDisplayLabel(cohort)}',

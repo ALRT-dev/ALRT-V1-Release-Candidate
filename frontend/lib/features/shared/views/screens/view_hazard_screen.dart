@@ -46,7 +46,11 @@ import 'package:hazard_app/features/shared/utils/open_link.dart';
 import 'package:hazard_app/features/shared/utils/share_alert.dart';
 import 'package:hazard_app/features/shared/utils/alert_text_util.dart';
 import 'package:hazard_app/features/shared/views/widgets/alert_card_style.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_source_heading.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_people_share_card.dart';
 import 'package:hazard_app/features/shared/views/widgets/category_glyph.dart';
+import 'package:hazard_app/features/shared/views/widgets/hazard_artwork.dart';
 import 'package:hazard_app/features/shared/views/widgets/report_content_sheet.dart';
 import 'package:hazard_app/features/shared/views/widgets/small_map_view.dart';
 import 'package:hazard_app/features/shared/views/widgets/view_hazard_widgets/hazard_medias_carousel.dart';
@@ -227,8 +231,7 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
         final id = hazard?.id;
         if (hazard == null || id == null) return const SizedBox.shrink();
         final isFollowing = ref.watch(providerOfFollowedAlerts).contains(id);
-        void toggle() =>
-            ref.read(providerOfFollowedAlerts.notifier).toggle(id);
+        void toggle() => ref.read(providerOfFollowedAlerts.notifier).toggle(id);
         final agency = hazard.displaySourceName;
 
         if (!isFollowing) {
@@ -302,7 +305,8 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
                     : _UpdateDot.past,
                 title: 'Updated with new information',
                 time: _clock(updates[i].at.toLocal()),
-                isNew: i == updates.length - 1 &&
+                isNew:
+                    i == updates.length - 1 &&
                     now.difference(updates[i].at).inHours < 24,
                 detail: updates[i].summary,
                 detailKey: '${updates[i].at.toIso8601String()}-$i',
@@ -330,8 +334,18 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
   /// "12:45 am" today, "17 Nov, 12:45 am" on another day.
   String _clock(final DateTime t) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final hour = t.hour % 12 == 0 ? 12 : t.hour % 12;
     final time =
@@ -389,7 +403,10 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
             child: Column(
               children: [
                 4.hSizedBox,
-                SizedBox(height: 12.spMin, child: Center(child: dotWidget)),
+                SizedBox(
+                  height: 12.spMin,
+                  child: Center(child: dotWidget),
+                ),
                 if (!last)
                   Expanded(
                     child: Container(
@@ -509,7 +526,7 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
     required final String label,
     required final VoidCallback onTap,
   }) {
-    final radius = BorderRadius.circular(999);
+    final radius = BorderRadius.circular(AlertControlStyle.actionRadius);
     return Semantics(
       button: true,
       label: label,
@@ -534,23 +551,31 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: SizedBox(
-              height: 48.spMin,
-              width: double.infinity,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 17.spMin, color: AppColors.white),
-                  8.wSizedBox,
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 15.spMin,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.white,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 17.spMin, color: AppColors.white),
+                    8.wSizedBox,
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 15.spMin,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.white,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -875,7 +900,9 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
         return Semantics(
           button: true,
           toggled: isFollowing,
-          label: isFollowing ? 'Following. Tap to unfollow' : 'Follow this alert',
+          label: isFollowing
+              ? 'Following. Tap to unfollow'
+              : 'Follow this alert',
           child: Stack(
             clipBehavior: Clip.none,
             children: [
@@ -1001,11 +1028,7 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
                 Container(
                   width: double.infinity,
                   height: AlertCardStyle.detailBandStripHeight.spMin,
-                  color: hazard.isGdacs
-                      ? AlertCardStyle.gdacsShapeColor(
-                          hazard.nativeWarningLevel,
-                        )
-                      : hazard.color,
+                  color: hazard.color,
                 ),
               Padding(
                 padding: EdgeInsets.all(16.spMin),
@@ -1078,7 +1101,9 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         // Less rounded than a pill (owner review, 17 November 2026).
-        borderRadius: BorderRadius.circular(8.spMin),
+        borderRadius: BorderRadius.circular(
+          AlertControlStyle.badgeRadius.spMin,
+        ),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
@@ -1091,14 +1116,16 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
               color: color,
             )
           else
-            CategoryGlyph(category: category, size: 16.spMin),
+            HazardArtwork(hazard: hazard, size: 20.spMin),
           6.wSizedBox,
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.spMin,
-              fontWeight: FontWeight.w700,
-              color: color,
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.spMin,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -1129,6 +1156,9 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
     Color? pillColor;
     if (hazard.isAlrtIntel) {
       label = 'ALRT ASSESSMENT';
+    } else if (hazard.nativeImpactDisplay case final impact?) {
+      label = impact.label.toUpperCase();
+      pillColor = impact.color;
     } else if (hazard.isGlobalHumanitarian) {
       final level = hazard.nativeWarningLevel?.trim();
       if (level == null || level.isEmpty) {
@@ -1137,26 +1167,13 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
         label = level.toUpperCase().startsWith('GDACS')
             ? level.toUpperCase()
             : 'GDACS ${level.toUpperCase()}';
-        pillColor = AlertCardStyle.gdacsShapeColor(hazard.nativeWarningLevel);
+        pillColor = hazard.color;
       }
     } else {
       final band = hazard.severityBand ?? HazardSeverityBand.info;
       final named = hazard.displayWarningLevel;
       final airRating = _airQualityRating(hazard);
-      final gdacsImpact = hazard.isGdacs
-          ? switch ((named ?? hazard.nativeWarningLevel ?? '').toLowerCase()) {
-              final v when v.contains('red') => 'HIGH IMPACT',
-              final v when v.contains('orange') => 'MEDIUM IMPACT',
-              final v when v.contains('green') => 'LOW IMPACT',
-              _ => null,
-            }
-          : null;
-      if (gdacsImpact != null) {
-        // GDACS colours mean humanitarian impact, so the pill says so
-        // ("orange earthquake doesn't make sense", owner, 13 Nov 2026).
-        label = 'GDACS: $gdacsImpact';
-        pillColor = AlertCardStyle.gdacsShapeColor(hazard.nativeWarningLevel);
-      } else if (named != null && named.isNotEmpty && named != 'Unknown') {
+      if (named != null && named.isNotEmpty && named != 'Unknown') {
         label = named.toUpperCase();
         pillColor = isAws ? band.colorAws : band.colorNonAws;
       } else if (hasAwsLevel) {
@@ -1171,82 +1188,20 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
     }
 
     final postedAt = hazard.createdAt;
-    final sourceName = hazard.displaySourceName;
-    final right = [
-      if (sourceName.isNotEmpty) sourceName,
-      if (postedAt != null) 'Posted ${postedAt.timeAgo}',
-    ].join(' · ');
-    final Widget labelText = pillColor == null
-        ? Text(
-            label,
-            style: TextStyle(
-              fontSize: 12.spMin,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
-              color: AlertCardStyle.labelInkNeutral,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          )
-        : Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 10.spMin,
-              vertical: 5.spMin,
-            ),
-            decoration: BoxDecoration(
-              color: pillColor,
-              borderRadius: BorderRadius.circular(8.spMin),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.spMin,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-                color: AlertCardStyle.inkOn(pillColor),
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          );
-
-    return Row(
-      children: [
-        SourceShapeGlyph(
-          isAws: isAws,
-          isOfficial: hazard.source != null,
-          isGlobalHumanitarian: hazard.isGlobalHumanitarian,
-          isAlrtIntel: hazard.isAlrtIntel,
-          color: hazard.isGdacs
-              ? AlertCardStyle.gdacsShapeColor(hazard.nativeWarningLevel)
-              : hazard.color,
-          // 14 read as a speck next to the source (phone review, 14 Oct).
-          size: 20.spMin,
-        ),
-        8.wSizedBox,
-        // The level pill is a short fixed word ("MONITOR", "EMERGENCY WARNING")
-        // and is always shown whole; the source line takes the rest. A
-        // flex split here gave the label a quarter of the row whatever
-        // the source used, cutting "EMERGENCY WARNING" short.
-        if (right.isEmpty) Expanded(child: labelText) else labelText,
-        if (right.isNotEmpty) ...[
-          12.wSizedBox,
-          // A long agency name ("Department of Fire and Emergency Services
-          // WA · 6 hours ago") ran off the right edge; it now wraps.
-          Expanded(
-            child: Text(
-              right,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontSize: 12.spMin,
-                color: AlertCardStyle.metaInk,
-              ),
-            ),
-          ),
-        ],
-      ],
+    return AlertSourceHeading(
+      shape: SourceShapeGlyph(
+        isAws: isAws,
+        isOfficial: hazard.source != null,
+        isGlobalHumanitarian: hazard.isGlobalHumanitarian,
+        isAlrtIntel: hazard.isAlrtIntel,
+        color: hazard.color,
+        size: 20.spMin,
+      ),
+      label: label,
+      levelColor: pillColor,
+      sourceName: hazard.displaySourceName,
+      postedLabel: postedAt == null ? null : 'Posted ${postedAt.timeAgo}',
+      stackMetadata: hazard.nativeImpactDisplay != null,
     );
   }
 
@@ -1591,7 +1546,6 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
           },
         ),
 
-
         // For You: profile-pinned guidance. On-device matching, zero AI.
         Consumer(
           builder: (context, ref, child) {
@@ -1622,7 +1576,6 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
             );
           },
         ),
-
 
         _buildTellYourPeopleSection(),
 
@@ -1752,12 +1705,7 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
     );
   }
 
-  /// Tell your people (owner review, 17 November 2026): one card with a
-  /// purple outline and three rows. Row one sends the alert to the group
-  /// (the arrow beside it changes the group); people without a group see
-  /// "Send to your group" with the ALRT + badge instead. Then Send link and
-  /// Invite, each with what it does, split by a thin line. Small and
-  /// streamlined, never a stack of big buttons.
+  /// One compact card, keeping the existing explicit share actions.
   Widget _buildTellYourPeopleSection() {
     return Consumer(
       builder: (context, ref, child) {
@@ -1774,383 +1722,26 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
                 (c) => c.circleId == activeCircleId,
                 orElse: () => circles.first,
               );
-
-        // Tell your people (owner design, 24 November 2026): one white
-        // card; the orange Send to {group} pill, Send link and Invite side
-        // by side, and the privacy line.
         return Padding(
-          padding: EdgeInsets.only(top: 24.spMin),
-          child: _detailSectionCard(
-            children: [
-              _detailSectionLabel('TELL YOUR PEOPLE'),
-              6.hSizedBox,
-              Text(
-                'Let your people know.',
-                style: TextStyle(
-                  fontSize: 20.spMin,
-                  fontWeight: FontWeight.w700,
-                  height: 1.25,
-                  color: AppColors.ink,
-                ),
-              ),
-              14.hSizedBox,
-              if (selected != null)
-                _sendToGroupRow(hazard, selected)
-              else
-                _getGroupRow(hasPlus: hasPlus),
-              10.hSizedBox,
-              Row(
-                children: [
-                  Expanded(
-                    child: _shareOutlinePill(
-                      icon: LucideIcons.link,
-                      label: 'Send link',
-                      semantics:
-                          'Send link. By text, WhatsApp or email. No app needed.',
-                      onTap: () =>
-                          shareAlert(ref: ref, hazard: hazard, from: 'detail'),
-                    ),
-                  ),
-                  10.wSizedBox,
-                  Expanded(
-                    child: _shareOutlinePill(
-                      icon: LucideIcons.userPlus,
-                      label: 'Invite',
-                      semantics:
-                          'Invite. They join ALRT and get alerts automatically next time.',
-                      onTap: () => showShareAlrtSheet(context),
-                    ),
-                  ),
-                ],
-              ),
-              12.hSizedBox,
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    LucideIcons.lock,
-                    size: 13.spMin,
-                    color: AppColors.mediumGrey,
-                  ),
-                  6.wSizedBox,
-                  Flexible(
-                    child: Text(
-                      selected != null
-                          ? 'Private to your group. No location unless you add it.'
-                          : 'No location shared unless you add it.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.spMin,
-                        color: AppColors.mediumGrey,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          padding: const EdgeInsets.only(top: 16),
+          child: AlertPeopleShareCard(
+            groupName: selected?.name,
+            memberCount: selected?.memberCount ?? 0,
+            hasPlus: hasPlus,
+            isSending: _sendingToGroup,
+            onSend: () {
+              if (selected != null) _quickSendToCircle(hazard, selected);
+            },
+            onChooseGroup: () => showChooseCircleSheet(context, ref),
+            onGetGroup: () => hasPlus
+                ? showChooseCircleSheet(context, ref)
+                : context.push(AlrtPlusChooseScreen.route),
+            onSendLink: () =>
+                shareAlert(ref: ref, hazard: hazard, from: 'detail'),
+            onInvite: () => showShareAlrtSheet(context),
           ),
         );
       },
-    );
-  }
-
-  static const _shareGradient = LinearGradient(
-    colors: [AppColors.orange300, AppColors.red200],
-  );
-
-  /// The orange gradient pill of Tell your people: the main part sends
-  /// the alert to the group, the arrow behind a thin divider changes group.
-  Widget _sendToGroupRow(
-    final Hazard hazard,
-    final FamilyCircleSummary selected,
-  ) {
-    final busy = _sendingToGroup;
-    final radius = BorderRadius.circular(999);
-    final initial = selected.name.trim().isEmpty
-        ? '?'
-        : selected.name.trim().characters.first.toUpperCase();
-    final count = selected.memberCount;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: _shareGradient,
-        borderRadius: radius,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33FF6B00),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: AppColors.transparent,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          height: 60.spMin,
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  label: 'Send this alert to ${selected.name}',
-                  excludeSemantics: true,
-                  child: InkWell(
-                    onTap: busy
-                        ? null
-                        : () => _quickSendToCircle(hazard, selected),
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 8.spMin, right: 14.spMin),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44.spMin,
-                            height: 44.spMin,
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: AppColors.white,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              initial,
-                              style: TextStyle(
-                                fontSize: 17.spMin,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.orange300,
-                              ),
-                            ),
-                          ),
-                          12.wSizedBox,
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Send to ${selected.name}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 16.spMin,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.white,
-                                  ),
-                                ),
-                                if (count > 0)
-                                  Text(
-                                    count == 1 ? '1 person' : '$count people',
-                                    style: TextStyle(
-                                      fontSize: 12.5.spMin,
-                                      color: AppColors.white.withValues(
-                                        alpha: 0.85,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          if (busy)
-                            SizedBox(
-                              width: 18.spMin,
-                              height: 18.spMin,
-                              child: const CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.white,
-                              ),
-                            )
-                          else
-                            Icon(
-                              LucideIcons.send,
-                              size: 20.spMin,
-                              color: AppColors.white,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Container(
-                width: 1,
-                margin: EdgeInsets.symmetric(vertical: 14.spMin),
-                color: AppColors.white.withValues(alpha: 0.45),
-              ),
-              Semantics(
-                button: true,
-                label: 'Change group',
-                child: InkWell(
-                  onTap: busy ? null : () => showChooseCircleSheet(context, ref),
-                  child: SizedBox(
-                    width: 52.spMin,
-                    height: double.infinity,
-                    child: Icon(
-                      LucideIcons.chevronDown,
-                      size: 20.spMin,
-                      color: AppColors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// The same orange pill for someone with no group yet. Without ALRT +
-  /// it carries the badge and opens the plans; with it, the group chooser.
-  Widget _getGroupRow({required final bool hasPlus}) {
-    final radius = BorderRadius.circular(999);
-    return Semantics(
-      button: true,
-      label: hasPlus
-          ? 'Send to your group. Choose or start a group'
-          : 'Send to your group. Needs ALRT +',
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: _shareGradient, borderRadius: radius),
-        child: Material(
-          color: AppColors.transparent,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => hasPlus
-                ? showChooseCircleSheet(context, ref)
-                : context.push(AlrtPlusChooseScreen.route),
-            child: SizedBox(
-              height: 60.spMin,
-              child: Padding(
-                padding: EdgeInsets.only(left: 8.spMin, right: 16.spMin),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44.spMin,
-                      height: 44.spMin,
-                      decoration: const BoxDecoration(
-                        color: AppColors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        LucideIcons.users,
-                        size: 20.spMin,
-                        color: AppColors.orange300,
-                      ),
-                    ),
-                    12.wSizedBox,
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Send to your group',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 16.spMin,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.white,
-                                  ),
-                                ),
-                              ),
-                              if (!hasPlus) ...[
-                                8.wSizedBox,
-                                Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 7.spMin,
-                                    vertical: 2.spMin,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    // The ALRT + plan purple (CLAUDE.md,
-                                    // plan names and colours).
-                                    color: const Color(0xFF7B359A),
-                                    borderRadius: BorderRadius.circular(
-                                      6.spMin,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'ALRT +',
-                                    style: TextStyle(
-                                      fontSize: 11.spMin,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          Text(
-                            'Alert your family in one tap.',
-                            style: TextStyle(
-                              fontSize: 12.5.spMin,
-                              color: AppColors.white.withValues(alpha: 0.85),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: 20.spMin,
-                      color: AppColors.white,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Send link / Invite: outlined pills side by side.
-  Widget _shareOutlinePill({
-    required final IconData icon,
-    required final String label,
-    required final String semantics,
-    required final VoidCallback onTap,
-  }) {
-    final radius = BorderRadius.circular(999);
-    return Semantics(
-      button: true,
-      label: semantics,
-      excludeSemantics: true,
-      child: Material(
-        color: AppColors.white,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            height: 46.spMin,
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(color: const Color(0xFFDADDE3), width: 1.5),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 17.spMin, color: AppColors.ink),
-                8.wSizedBox,
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14.5.spMin,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 

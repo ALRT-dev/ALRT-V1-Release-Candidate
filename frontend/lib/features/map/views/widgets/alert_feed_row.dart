@@ -29,6 +29,9 @@ class AlertFeedRow extends ConsumerWidget {
   String _label() {
     if (hazard.isUserReported) return 'COMMUNITY REPORT';
     if (hazard.isAlrtIntel) return 'ALRT ASSESSMENT';
+    if (hazard.nativeImpactDisplay case final impact?) {
+      return impact.label.toUpperCase();
+    }
     if (hazard.isGlobalHumanitarian) return 'GDACS';
     final level = hazard.severityTitle;
     if (hazard.isAwsCompliant == true &&
@@ -61,8 +64,9 @@ class AlertFeedRow extends ConsumerWidget {
     final postedAt = hazard.createdAt ?? hazard.occurredAt;
     final category = hazard.category;
     final sourceName = hazard.source?.name?.trim();
-    final distanceText =
-        distance == null ? null : AlertCardStyle.distanceLabel(distance);
+    final distanceText = distance == null
+        ? null
+        : AlertCardStyle.distanceLabel(distance);
     final sub = [
       if (hazard.isUserReported && hazard.corroborationCount > 0)
         'Confirmed by ×${hazard.corroborationCount}',
@@ -92,9 +96,7 @@ class AlertFeedRow extends ConsumerWidget {
               if (!hazard.isUserReported)
                 Container(
                   height: AlertCardStyle.feedBandStripHeight.spMin,
-                  color: hazard.isGdacs
-                      ? AlertCardStyle.gdacsShapeColor(hazard.nativeWarningLevel)
-                      : hazard.color,
+                  color: hazard.color,
                 ),
               Padding(
                 padding: EdgeInsets.symmetric(
@@ -114,10 +116,7 @@ class AlertFeedRow extends ConsumerWidget {
                             isOfficial: hazard.source != null,
                             isGlobalHumanitarian: hazard.isGlobalHumanitarian,
                             isAlrtIntel: hazard.isAlrtIntel,
-                            color: hazard.isGdacs
-                                ? AlertCardStyle.gdacsShapeColor(
-                                    hazard.nativeWarningLevel)
-                                : hazard.color,
+                            color: hazard.color,
                             size: 14.spMin,
                           ),
                         SizedBox(width: 8.spMin),

@@ -5,7 +5,9 @@ import 'package:hazard_app/features/shared/enums/hazard_severity_band_types.dart
 import 'package:hazard_app/features/shared/models/hazard_category_model.dart';
 import 'package:hazard_app/features/shared/models/hazard_model.dart';
 import 'package:hazard_app/features/shared/utils/hazard_art_assets.dart';
+import 'package:hazard_app/features/shared/utils/event_icon_assets.dart';
 import 'package:hazard_app/features/shared/views/widgets/category_glyph.dart';
+import 'package:hazard_app/features/shared/views/widgets/view_hazard_widgets/source_shape_glyph.dart';
 
 /// The same picture the map pin wears, drawn on a card: the band-coloured
 /// diamond or AWS triangle with the hazard pictogram for official alerts,
@@ -13,8 +15,8 @@ import 'package:hazard_app/features/shared/views/widgets/category_glyph.dart';
 /// the icon sits at the right of the card title on the list and the map
 /// callout alike, so a card and its pin match).
 ///
-/// Server artwork (the category's image for this band) wins; the bundled
-/// asset is the fallback, as on the map.
+/// Uses the map's published, admin and category event artwork order before
+/// falling back to server artwork and the legacy bundled category images.
 class HazardArtwork extends StatelessWidget {
   const HazardArtwork({super.key, required this.hazard, this.size = 44});
 
@@ -29,9 +31,34 @@ class HazardArtwork extends StatelessWidget {
       final parent = category.parent;
       final drawn =
           CategoryGlyph.iconFor(category.name) == null && parent != null
-              ? parent
-              : category;
+          ? parent
+          : category;
       return CategoryGlyph(category: drawn, size: size * 0.8);
+    }
+
+    if (hazard.isAlrtIntel) {
+      return SourceShapeGlyph(
+        isAws: false,
+        isOfficial: false,
+        isAlrtIntel: true,
+        color: hazard.color,
+        size: size,
+      );
+    }
+
+    final event =
+        hazard.nativeImpactDisplay?.artName ??
+        (hazard.isGdacs ? hazard.gdacsArtName : null) ??
+        hazard.eventArtCandidates.firstWhereOrNull(
+          EventIconAssets.names.contains,
+        );
+    if (event != null) {
+      return Image.asset(
+        'assets/images/hazards/$event.png',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+      );
     }
 
     final band = hazard.severityBand ?? HazardSeverityBand.info;
