@@ -125,6 +125,7 @@ Useful operator checks, replacing the profile with Matt's own identity:
 ```powershell
 aws sts get-caller-identity --profile <Matt-profile>
 git clone https://github.com/ALRT-dev/ALRT-V1-Release-Candidate.git
+Set-Location ALRT-V1-Release-Candidate
 git checkout codex/dec03-search-alert-polish
 git rev-parse HEAD
 gh pr view 47 --repo ALRT-dev/ALRT-V1-Release-Candidate
