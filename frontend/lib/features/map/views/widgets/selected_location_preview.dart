@@ -156,6 +156,8 @@ class _SelectedLocationPreviewState
           ? Button.filled(
               value: value,
               isLoading: isLoading,
+              // Owner, 7 Dec 2026: Route and Save share one pill shape.
+              borderRadius: 999,
               padding: EdgeInsets.symmetric(
                 vertical: 0.0,
                 horizontal: 12.spMin,
@@ -171,6 +173,8 @@ class _SelectedLocationPreviewState
           : Button.bordered(
               value: value,
               isLoading: isLoading,
+              // Owner, 7 Dec 2026: Route and Save share one pill shape.
+              borderRadius: 999,
               padding: EdgeInsets.symmetric(
                 vertical: 0.0,
                 horizontal: 12.spMin,

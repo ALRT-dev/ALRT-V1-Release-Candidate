@@ -102,12 +102,47 @@ const timeAgo = (date: Date): string => {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 };
 
-const formatIssuedAt = (date: Date): string =>
+/**
+ * Owner, 7 Dec 2026: times show in the reader's own time zone. The page
+ * rewrites every <time data-local> in the browser (share-local-time.js).
+ * This server text is only the fallback, and for link previews and the card
+ * image, which cannot know the reader, so it always names its zone.
+ */
+export const formatIssuedAt = (date: Date): string =>
   new Intl.DateTimeFormat("en-AU", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
     timeZone: "Australia/Sydney",
+    timeZoneName: "short",
   }).format(date);
+
+/** Served from this origin so the default helmet CSP (script-src 'self') allows it. */
+export const SHARE_LOCAL_TIME_JS = `(function () {
+  var nodes = document.querySelectorAll("time[data-local]");
+  for (var i = 0; i < nodes.length; i++) {
+    var d = new Date(nodes[i].getAttribute("datetime"));
+    if (isNaN(d.getTime())) continue;
+    try {
+      nodes[i].textContent = new Intl.DateTimeFormat(undefined, {
+        day: "numeric", month: "short", year: "numeric",
+        hour: "numeric", minute: "2-digit", timeZoneName: "short"
+      }).format(d);
+    } catch (e) {}
+  }
+})();
+`;
+
+export const shareLocalTimeScriptController = (
+  _req: Request,
+  res: Response,
+): void => {
+  res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.status(200).send(SHARE_LOCAL_TIME_JS);
+};
 
 /**
  * Fetches a hazard that is publicly shareable: accepted and not expired.
@@ -291,7 +326,7 @@ const sharePage = async (
         ${label ? `<span class="badge">${escapeHtml(label)}</span>` : ""}
       </div>
       <h1>${title}</h1>
-      <div class="meta">${location ? `${location} · ` : ""}Issued ${issuedAgo} (${issuedAt})</div>
+      <div class="meta">${location ? `${location} · ` : ""}Issued ${issuedAgo} (<time data-local datetime="${hazard.occurredAt.toISOString()}">${issuedAt}</time>)</div>
     </div>
     <div class="card">
       ${summary ? `<p class="summary">${summary}</p>` : ""}
@@ -311,6 +346,7 @@ const sharePage = async (
       <p class="disclaimer">${DISCLAIMER}</p>
     </div>
   </div>
+<script src="/share/local-time.js" defer></script>
 </body>
 </html>`;
 };

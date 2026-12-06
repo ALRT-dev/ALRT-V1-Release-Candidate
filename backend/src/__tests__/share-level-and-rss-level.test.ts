@@ -36,6 +36,8 @@ import { awsLevelFromRssCategory } from "../utils/rss_warning_level.util.js";
 import {
   shareLevelLabel,
   shareAlertPageController,
+  formatIssuedAt,
+  SHARE_LOCAL_TIME_JS,
 } from "../controllers/public.controller.js";
 
 describe("AWS level from an RSS category", () => {
@@ -144,5 +146,16 @@ describe("share page", () => {
       severity: "watchAndAct",
     });
     expect(html).toContain("<title>Bushfire Watch and Act - MONITOR CONDITIONS - Bodallin | Safety ALRT</title>");
+  });
+
+  it("times show in the reader's own zone, with a labelled fallback", async () => {
+    const html = await render({});
+    expect(html).toContain('<time data-local datetime="2026-12-01T00:00:00.000Z">');
+    expect(html).toContain('<script src="/share/local-time.js" defer></script>');
+    // Fallback and previews name their zone instead of an unlabelled time.
+    expect(formatIssuedAt(new Date("2026-12-01T00:00:00Z"))).toMatch(/AEDT|GMT\+11/);
+    // The browser script formats with the device's zone (undefined locale and zone).
+    expect(SHARE_LOCAL_TIME_JS).toContain("Intl.DateTimeFormat(undefined");
+    expect(SHARE_LOCAL_TIME_JS).not.toContain("timeZone:");
   });
 });

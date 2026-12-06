@@ -5,7 +5,6 @@ import 'package:hazard_app/features/home/enums/home_tab_types.dart';
 import 'package:hazard_app/features/home/providers/home_tab_provider.dart';
 import 'package:hazard_app/features/map/providers/location_provider.dart';
 import 'package:hazard_app/features/map/providers/map_provider.dart';
-import 'package:hazard_app/features/map/views/screens/check_route_screen.dart';
 import 'package:hazard_app/features/map/views/widgets/map_details_sheet.dart';
 import 'package:hazard_app/features/map/views/widgets/map_key_sheet.dart';
 import 'package:hazard_app/features/shared/extensions/widget_extension.dart';
@@ -15,11 +14,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// The white floating rail on the map's right edge (prototype board "Main",
 /// approved 9 Oct 2026).
 ///
-/// Exactly five 48 x 48 buttons. Top: one stacked block of three, in the
+/// Exactly four 48 x 48 buttons (owner, 7 Dec 2026: the check-a-route button
+/// was removed; routes now start from search, then Route on the place). Top: one stacked block of three, in the
 /// owner's order (12 Oct 2026): Map layers (the Google map type only: Default,
 /// Satellite, Terrain), the alerts list (its filter button sits in the top
-/// right corner of the list), and the map key. Below it, standalone: locate me, then
-/// check a route. Ask ALRT and the voice mic moved into the search bar; the journey
+/// right corner of the list), and the map key. Below it, standalone: locate me. Ask ALRT and the voice mic moved into the search bar; the journey
 /// share button and the hidden-filters badge were removed.
 class MapRail extends ConsumerStatefulWidget {
   const MapRail({super.key});
@@ -57,12 +56,6 @@ class _MapRailState extends ConsumerState<MapRail> {
           iconColor: _locateColor,
           semanticLabel: 'Go to my location',
           onPressed: _handleLocateTap,
-        ),
-        _standaloneButtonBuilder(
-          icon: LucideIcons.route,
-          iconColor: _inkColor,
-          semanticLabel: 'Check a route',
-          onPressed: _handleCheckRouteTap,
         ),
       ],
     );
@@ -163,12 +156,6 @@ class _MapRailState extends ConsumerState<MapRail> {
   /// Switches the home shell to the Alerts tab.
   void _handleAlertsTap() {
     ref.read(providerOfHomeTab.notifier).state = HomeTab.notifications;
-  }
-
-  /// Check a route: the full Check a route screen (prototype board
-  /// "Route"); pick where you are going there, then check the routes.
-  Future<void> _handleCheckRouteTap() async {
-    await CheckRouteScreen.open(context);
   }
 
   /// Animates the map to the user's current location (same behaviour as the

@@ -8,6 +8,7 @@ import {
   passwordResetSubmitController,
   shareAlertCardController,
   shareAlertPageController,
+  shareLocalTimeScriptController,
 } from "../controllers/public.controller.js";
 import { config } from "../utils/config.js";
 import { authApiRateLimiter } from "../middlewares/api_rate_limit.middleware.js";
@@ -49,6 +50,7 @@ publicRouter.get(
   publicShareRateLimiter,
   getPublicHazardController,
 );
+publicRouter.get("/share/local-time.js", shareLocalTimeScriptController);
 publicRouter.get(
   "/share/alert/:id",
   publicShareRateLimiter,

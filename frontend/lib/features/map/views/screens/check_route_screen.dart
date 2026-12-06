@@ -75,7 +75,8 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
   static const _page = Color(0xFFF5F5F7);
   static const _field = Color(0xFFE3E6EA);
   static const _orange = Color(0xFFE8622A);
-  static const _routeBlue = Color(0xFF2563EB);
+  // Owner, 7 Dec 2026: route controls use the ALRT palette, never blue.
+  static const _selectedTint = Color(0xFFFDEEE6);
   static const _noteTint = Color(0xFFF0EEEA);
 
   /// Null means "Your location", read fresh when the route is checked.
@@ -193,6 +194,10 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                 ],
               ),
             ),
+            // Owner, 7 Dec 2026: once there is a route to pick, Start and
+            // Share come up and stay in view.
+            if (showResults && plan.travelModeRoutes[_mode] != null)
+              _actionBar(plan),
           ],
         ),
       ),
@@ -360,7 +365,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
       width: double.infinity,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14.spMin),
+          borderRadius: BorderRadius.circular(999),
           boxShadow: [
             BoxShadow(
               color: color.withValues(alpha: 0.28),
@@ -375,7 +380,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
             backgroundColor: color,
             disabledBackgroundColor: color.withValues(alpha: 0.6),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14.spMin),
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
           child: loading
@@ -413,7 +418,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
           foregroundColor: _ink,
           side: const BorderSide(color: Color(0xFFD9D6D0)),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14.spMin),
+            borderRadius: BorderRadius.circular(999),
           ),
         ),
         child: Text(
@@ -454,6 +459,85 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
           letterSpacing: 0.6,
           color: AppColors.sectionLabel,
         ),
+      ),
+    );
+  }
+
+  /// Pinned under the routes: the chosen route, then Start and Share.
+  Widget _actionBar(final RoutePlan plan) {
+    final options = plan.travelModeRoutes[_mode]!;
+    final route = options.currentRoute;
+    final steps = options.stepsForRoute(route);
+    final hazards = RouteOptionFormat.hazardsOnRoute(
+      hazards: plan.hazardsToAvoid,
+      route: route,
+    );
+    final summary = [
+      RouteOptionFormat.minutes(route.durationMinutes),
+      RouteOptionFormat.distanceAndVia(route, steps),
+      if (hazards.isEmpty)
+        'no alerts'
+      else
+        '${hazards.length} ${hazards.length == 1 ? 'alert' : 'alerts'}',
+    ].where((part) => part.isNotEmpty).join(' · ');
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.black.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      padding: EdgeInsets.fromLTRB(
+        16.spMin,
+        12.spMin,
+        16.spMin,
+        12.spMin + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            summary,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14.spMin,
+              fontWeight: FontWeight.w700,
+              color: _ink,
+            ),
+          ),
+          SizedBox(height: 10.spMin),
+          Row(
+            children: [
+              Expanded(
+                child: _primaryButton(
+                  label: plan.isNavigating
+                      ? 'Back to navigation'
+                      : 'Start navigation',
+                  color: _orange,
+                  onPressed: _goThisWay,
+                ),
+              ),
+              SizedBox(width: 10.spMin),
+              Expanded(
+                child: _secondaryButton(
+                  label: 'Share with family',
+                  onPressed: () => context.push(FamilyJourneyScreen.route),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8.spMin),
+          Text(
+            'Navigation is free. Sharing a journey is part of ALRT +.',
+            style: TextStyle(fontSize: 12.spMin, color: _muted, height: 1.4),
+          ),
+        ],
       ),
     );
   }
@@ -527,41 +611,6 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
           steps: routeSteps[routes[i]] ?? const <RouteStep>[],
         ),
       ],
-      SizedBox(height: 14.spMin),
-      _sectionLabel('Ready to go'),
-      SizedBox(height: 8.spMin),
-      _note(
-        plan.isNavigating
-            ? 'Your selected ${modeLabel.toLowerCase()} route is active on the map.'
-            : 'Tap a route, then start navigation to begin this trip in ALRT.',
-      ),
-      SizedBox(height: 14.spMin),
-      Row(
-        children: [
-          Expanded(
-            child: _primaryButton(
-              label: plan.isNavigating
-                  ? 'Back to navigation'
-                  : 'Start navigation',
-              color: _routeBlue,
-              onPressed: _goThisWay,
-            ),
-          ),
-          SizedBox(width: 10.spMin),
-          Expanded(
-            child: _secondaryButton(
-              label: 'Share with family',
-              onPressed: () => context.push(FamilyJourneyScreen.route),
-            ),
-          ),
-        ],
-      ),
-      SizedBox(height: 10.spMin),
-      Text(
-        'Navigation is free. Sharing this journey with your circle is part '
-        'of ALRT +. You will be told if a new alert appears on the way.',
-        style: TextStyle(fontSize: 12.spMin, color: _muted, height: 1.45),
-      ),
     ];
   }
 
@@ -591,7 +640,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18.spMin),
             border: Border.all(
-              color: isSelected ? _routeBlue : Colors.transparent,
+              color: isSelected ? _orange : Colors.transparent,
               width: 2,
             ),
           ),
@@ -604,11 +653,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                 children: [
                   _pill(modeLabel, const Color(0xFFF5F5F7), _ink),
                   if (isSelected)
-                    _pill(
-                      'Selected route',
-                      const Color(0xFFEAF1FE),
-                      _routeBlue,
-                    ),
+                    _pill('Selected route', _selectedTint, _orange),
                 ],
               ),
               SizedBox(height: 10.spMin),
@@ -631,7 +676,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                       style: TextStyle(fontSize: 13.spMin, color: _muted),
                     ),
                   if (isFastest)
-                    _pill('Fastest', const Color(0xFFEAF1FE), _routeBlue)
+                    _pill('Fastest', _selectedTint, _orange)
                   else if (hazards.isEmpty)
                     _pill(
                       'No alerts',
@@ -722,8 +767,8 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
       );
     }
 
-    final background = line.color ?? _routeBlue.withValues(alpha: 0.12);
-    final foreground = line.textColor ?? _routeBlue;
+    final background = line.color ?? _selectedTint;
+    final foreground = line.textColor ?? _orange;
     return Container(
       decoration: BoxDecoration(
         color: background,
@@ -1048,7 +1093,7 @@ class _RoutePreviewPainter extends CustomPainter {
       canvas.drawPath(
         pathOf(routes[selectedIndex]),
         Paint()
-          ..color = const Color(0xFF2563EB)
+          ..color = const Color(0xFFE8622A)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 6
           ..strokeCap = StrokeCap.round
