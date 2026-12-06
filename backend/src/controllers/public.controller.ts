@@ -50,6 +50,28 @@ const severityLabel = async (severity: string): Promise<string> => {
   }
 };
 
+/**
+ * The level word a shared alert may show. Owner rulings (9 Nov 2026 and the
+ * One Glance Rule): only an Australian Warning System alert writes a level,
+ * in the agency's own wording; official non-AWS alerts and community reports
+ * are colour-only, so they get no word at all.
+ */
+const AWS_LEVEL_KEYS = new Set(["emergency", "watchAndAct", "advice"]);
+export const shareLevelLabel = async (hazard: {
+  isAwsCompliant: boolean | null;
+  nativeWarningLevel: string | null;
+  severity: string;
+}): Promise<string> => {
+  if (hazard.isAwsCompliant !== true) return "";
+  const native = hazard.nativeWarningLevel?.trim();
+  if (native) return native;
+  return AWS_LEVEL_KEYS.has(hazard.severity) ? severityLabel(hazard.severity) : "";
+};
+
+/** Absolute base of this share page, so link previews point at a page that exists. */
+const shareBase = (host: string | undefined): string =>
+  host && /^[a-z0-9.-]+(:\d+)?$/i.test(host) ? `https://${host}` : SITE_URL;
+
 const severityColor = (severity: string): string => {
   switch (severity) {
     case "emergency":
@@ -182,8 +204,14 @@ type ShareableHazard = NonNullable<
   Awaited<ReturnType<typeof findShareableHazard>>
 >;
 
-const sharePage = async (hazard: ShareableHazard): Promise<string> => {
-  const label = await severityLabel(hazard.severity);
+const sharePage = async (
+  hazard: ShareableHazard,
+  base: string = SITE_URL,
+): Promise<string> => {
+  const label = await shareLevelLabel(hazard);
+  const heading = label
+    ? `${escapeHtml(label)}: ${escapeHtml(hazard.title)}`
+    : escapeHtml(hazard.title);
   const color = severityColor(hazard.severity);
   const title = escapeHtml(hazard.title);
   const location = hazard.locationName ? escapeHtml(hazard.locationName) : "";
@@ -193,13 +221,14 @@ const sharePage = async (hazard: ShareableHazard): Promise<string> => {
   const sourceName = hazard.source?.name ? escapeHtml(hazard.source.name) : "";
   const issuedAgo = escapeHtml(timeAgo(hazard.occurredAt));
   const issuedAt = escapeHtml(formatIssuedAt(hazard.occurredAt));
-  const shareUrl = `${SITE_URL}/a/${encodeURIComponent(hazard.id)}`;
-  const cardUrl = `${SITE_URL}/share/alert/${encodeURIComponent(hazard.id)}/card.png?v=${hazard.updatedAt.getTime()}`;
+  // The page itself is the canonical link: safetyalrt.com/a/{id} does not exist.
+  const shareUrl = `${base}/share/alert/${encodeURIComponent(hazard.id)}`;
+  const cardUrl = `${base}/share/alert/${encodeURIComponent(hazard.id)}/card.png?v=${hazard.updatedAt.getTime()}`;
 
   const ogDescriptionParts = [summarySource];
   if (hazard.locationName) ogDescriptionParts.push(hazard.locationName);
   ogDescriptionParts.push(`Issued ${formatIssuedAt(hazard.occurredAt)}`);
-  const ogDescription = escapeHtml(ogDescriptionParts.join(" — "));
+  const ogDescription = escapeHtml(ogDescriptionParts.join(" · "));
 
   const callsToAction = hazard.callsToAction
     .map((cta) => `<li>${escapeHtml(cta)}</li>`)
@@ -210,17 +239,17 @@ const sharePage = async (hazard: ShareableHazard): Promise<string> => {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(label)} — ${title} | Safety ALRT</title>
+<title>${heading} | Safety ALRT</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Safety ALRT">
-<meta property="og:title" content="${escapeHtml(label)} — ${title}">
+<meta property="og:title" content="${heading}">
 <meta property="og:description" content="${ogDescription}">
 <meta property="og:url" content="${shareUrl}">
 <meta property="og:image" content="${cardUrl}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${escapeHtml(label)} — ${title}">
+<meta name="twitter:title" content="${heading}">
 <meta name="twitter:description" content="${ogDescription}">
 <meta name="twitter:image" content="${cardUrl}">
 <meta name="theme-color" content="${color}">
@@ -248,7 +277,7 @@ const sharePage = async (hazard: ShareableHazard): Promise<string> => {
     <div class="banner">
       <div class="badges">
         ${sourceName ? `<span class="badge">${sourceName}</span>` : ""}
-        <span class="badge">${escapeHtml(label)}</span>
+        ${label ? `<span class="badge">${escapeHtml(label)}</span>` : ""}
       </div>
       <h1>${title}</h1>
       <div class="meta">${location ? `${location} · ` : ""}Issued ${issuedAgo} (${issuedAt})</div>
@@ -263,7 +292,7 @@ const sharePage = async (hazard: ShareableHazard): Promise<string> => {
       </ul>`
           : ""
       }
-      <a class="open-cta" href="${SITE_URL}">Open in Safety ALRT</a>
+      <a class="open-cta" href="${GET_APP_URL}">Get Safety ALRT</a>
       <div class="stores">
         <a href="${GET_APP_URL}">App Store</a>
         <a href="${GET_APP_URL}">Google Play</a>
@@ -296,7 +325,7 @@ export const shareAlertPageController = async (
       return;
     }
 
-    res.status(200).send(await sharePage(hazard));
+    res.status(200).send(await sharePage(hazard, shareBase(req.get("host"))));
   } catch (error) {
     next(error);
   }
@@ -325,7 +354,7 @@ export const shareAlertCardController = async (
       updatedAt: hazard.updatedAt,
       title: hazard.title,
       severity: hazard.severity,
-      severityLabel: await severityLabel(hazard.severity),
+      severityLabel: await shareLevelLabel(hazard),
       severityColor: severityColor(hazard.severity),
       locationName: hazard.locationName,
       issuedAtLabel: formatIssuedAt(hazard.occurredAt),
