@@ -2,15 +2,18 @@ import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:hazard_app/features/map/models/alrt_location_bounds_model.dart';
 import 'package:hazard_app/features/map/models/google_place_model.dart';
 import 'package:hazard_app/features/map/providers/map_provider.dart';
 import 'package:hazard_app/features/map/providers/places_provider.dart';
 import 'package:hazard_app/features/map/providers/states/places_provider_state.dart';
 import 'package:hazard_app/features/map/views/widgets/alert_feed_row.dart';
+import 'package:hazard_app/features/map/views/screens/check_route_screen.dart';
 import 'package:hazard_app/features/map/views/widgets/places_sheet.dart';
 import 'package:hazard_app/features/notification/providers/notifications_feed_provider.dart';
 import 'package:hazard_app/features/profile/providers/my_location_subscriptions_provider.dart';
 import 'package:hazard_app/features/shared/models/hazard_model.dart';
+import 'package:hazard_app/features/shared/models/location_subscription_model.dart';
 import 'package:hazard_app/features/shared/providers/logged_in_user_provider.dart';
 import 'package:hazard_app/others/app_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -32,6 +35,7 @@ Future<void> showMapSearchSheet({
 }) async {
   GooglePlace? selectedPlace;
   var managePlaces = false;
+  var routeNow = false;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -40,12 +44,27 @@ Future<void> showMapSearchSheet({
     barrierColor: AppColors.black.withValues(alpha: 0.35),
     builder: (context) => MapSearchSheet(
       onPlaceSelected: (place) => selectedPlace = place,
+      onRoute: (place) {
+        selectedPlace = place;
+        routeNow = true;
+      },
       onManagePlaces: () => managePlaces = true,
     ),
   );
   if (!context.mounted) return;
   FocusManager.instance.primaryFocus?.unfocus();
   if (selectedPlace != null) onPlaceSelected(selectedPlace!);
+  // Owner, 6 Dec 2026: search, then see the route or save. Route goes
+  // straight to the checked route, with no second form to fill in.
+  if (routeNow && selectedPlace != null) {
+    if (!context.mounted) return;
+    await CheckRouteScreen.open(
+      context,
+      destination: selectedPlace!.toAlrtLocation,
+      checkOnOpen: true,
+    );
+    return;
+  }
   if (managePlaces) await showPlacesSheet(context: context);
 }
 
@@ -53,10 +72,14 @@ class MapSearchSheet extends ConsumerStatefulWidget {
   const MapSearchSheet({
     super.key,
     required this.onPlaceSelected,
+    required this.onRoute,
     required this.onManagePlaces,
   });
 
   final void Function(GooglePlace place) onPlaceSelected;
+
+  /// Route to this place straight away.
+  final void Function(GooglePlace place) onRoute;
   final VoidCallback onManagePlaces;
 
   @override
@@ -118,6 +141,31 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
     _focusNode.unfocus();
     widget.onPlaceSelected(place);
     Navigator.of(context).pop();
+  }
+
+  void _routeTo(final GooglePlace place) {
+    _focusNode.unfocus();
+    widget.onRoute(place);
+    Navigator.of(context).pop();
+  }
+
+  /// A saved place, as a place the map can show and route to.
+  static GooglePlace placeFromSaved(final LocationSubscription s) {
+    final name = (s.name?.trim().isNotEmpty ?? false) ? s.name! : 'Saved place';
+    return GooglePlace(
+      placeId: 'saved-${s.id ?? name}',
+      description: s.address ?? name,
+      latitude: s.center.latitude,
+      longitude: s.center.longitude,
+      name: name,
+      address: s.address ?? '',
+      bounds: AlrtLocationBounds(
+        northeastLat: s.northeastLat,
+        northeastLng: s.northeastLng,
+        southwestLat: s.southwestLat,
+        southwestLng: s.southwestLng,
+      ),
+    );
   }
 
   Future<void> _savePlace(final GooglePlace place) async {
@@ -341,7 +389,7 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
             if (s.address?.trim().isNotEmpty ?? false) s.address!,
             _alertsNow(alertsInsideSubscription(s, all)),
           ].join(' · '),
-          onTap: _openPlaces,
+          onTap: () => _pickPlace(placeFromSaved(s)),
         ),
     ];
 
@@ -543,14 +591,14 @@ class _MapSearchSheetState extends ConsumerState<MapSearchSheet> {
           color: const Color(0xFFE8622A),
           borderRadius: BorderRadius.circular(10.spMin),
           child: InkWell(
-            onTap: () => _pickPlace(place),
+            onTap: () => _routeTo(place),
             borderRadius: BorderRadius.circular(10.spMin),
             child: Container(
               height: 36.spMin,
               padding: EdgeInsets.symmetric(horizontal: 14.spMin),
               alignment: Alignment.center,
               child: Text(
-                'Use',
+                'Route',
                 style: TextStyle(
                   fontSize: 13.spMin,
                   fontWeight: FontWeight.w700,

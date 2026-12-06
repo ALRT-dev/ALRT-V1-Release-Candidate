@@ -103,6 +103,10 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
       final here = ref.read(providerOfLocation).location;
       if (plan.origin != here) _origin = plan.origin;
     }
+    // Owner, 6 Dec 2026: the search keyboard must not follow you here.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    });
     if ((widget.args?.checkOnOpen ?? false) && _destination != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _checkRoute();
@@ -222,7 +226,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
               ),
               Expanded(
                 child: Text(
-                  'Check a route',
+                  'Route',
                   style: TextStyle(
                     fontSize: 24.spMin,
                     fontWeight: FontWeight.w700,
@@ -279,18 +283,28 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     );
   }
 
+  /// One compact row of four, so the route itself stays in view
+  /// (owner, 6 Dec 2026: was four full-width buttons).
   Widget _modeChips(final RoutePlan? plan) {
-    return Wrap(
-      spacing: 8.spMin,
-      runSpacing: 8.spMin,
-      children: [
-        for (final (mode, label) in RouteOptionFormat.modes)
-          _chip(
-            label: label,
-            selected: _mode == mode,
-            onTap: () => _handleModeTap(mode, plan),
-          ),
-      ],
+    return Container(
+      height: 44.spMin,
+      padding: EdgeInsets.all(3.spMin),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F0EE),
+        borderRadius: BorderRadius.circular(22.spMin),
+      ),
+      child: Row(
+        children: [
+          for (final (mode, label) in RouteOptionFormat.modes)
+            Expanded(
+              child: _chip(
+                label: mode == TravelMode.transit ? 'Transit' : label,
+                selected: _mode == mode,
+                onTap: () => _handleModeTap(mode, plan),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -299,27 +313,36 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     required final bool selected,
     required final VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20.spMin),
-      child: Container(
-        height: 40.spMin,
-        padding: EdgeInsets.symmetric(horizontal: 16.spMin),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFAF9F7) : AppColors.white,
-          borderRadius: BorderRadius.circular(20.spMin),
-          border: Border.all(
-            color: selected ? _ink : _field,
-            width: selected ? 2 : 1.5,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(19.spMin),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.white : AppColors.transparent,
+            borderRadius: BorderRadius.circular(19.spMin),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: AppColors.black.withValues(alpha: 0.08),
+                      blurRadius: 6,
+                      offset: const Offset(0, 1),
+                    ),
+                  ]
+                : null,
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14.spMin,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-            color: _ink,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 13.spMin,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+              color: _ink,
+            ),
           ),
         ),
       ),

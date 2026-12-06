@@ -128,7 +128,9 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Use'), findsOneWidget);
+      // Owner, 6 Dec 2026: a result offers Route or Save; tapping it shows it.
+      expect(find.text('Route'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -193,7 +195,7 @@ void main() {
         keyboardAtSelection = tester.testTextInput.isVisible;
       });
       expect(tester.testTextInput.isVisible, isTrue);
-      await tester.tap(find.text('Use'));
+      await tester.tap(find.text('Perth'));
       await tester.pumpAndSettle();
       expect(picked?.placeId, 'perth');
       expect(keyboardAtSelection, isFalse);
@@ -214,7 +216,7 @@ void main() {
     await tester.tap(find.text('Open search'));
     await tester.pumpAndSettle();
     expect(find.byType(MapSearchSheet), findsOneWidget);
-    await tester.tap(find.text('Use'));
+    await tester.tap(find.text('Perth'));
     await tester.pumpAndSettle();
     expect(selections, 1);
   });

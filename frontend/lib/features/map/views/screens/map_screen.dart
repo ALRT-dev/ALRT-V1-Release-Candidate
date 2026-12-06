@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:easy_debounce/easy_debounce.dart';
 import 'package:flutter/material.dart';
-import 'package:hazard_app/features/map/views/widgets/saved_locations_shortcut.dart';
 import 'package:hazard_app/features/home/widgets/home_tabbar.dart';
 import 'package:hazard_app/features/shared/providers/states/hazard_filters_provider_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -185,10 +184,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       ).pX(20.0).pT(34.0),
                       SizedBox(height: 8.spMin),
                       const MapWarningsBanner().pX(20.0),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: const SavedLocationsShortcut().pX(20.0).pT(4.0),
-                      ),
+                      // Saved places now live inside the one search (owner,
+                      // 6 Dec 2026: search, see the route or save).
                     ],
                   );
                 },

@@ -4,8 +4,11 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:hazard_app/features/map/providers/map_provider.dart';
 import 'package:hazard_app/features/map/providers/map_search_text_editing_controller_provider.dart';
 import 'package:hazard_app/features/map/providers/places_provider.dart';
-import 'package:hazard_app/features/map/providers/states/map_provider_state.dart';
+import 'package:hazard_app/features/map/models/alrt_location_bounds_model.dart';
+import 'package:hazard_app/features/map/models/google_place_model.dart';
 import 'package:hazard_app/features/map/views/screens/check_route_screen.dart';
+import 'package:hazard_app/features/map/views/widgets/places_sheet.dart';
+import 'package:hazard_app/features/profile/providers/my_location_subscriptions_provider.dart';
 import 'package:hazard_app/features/shared/views/widgets/button.dart';
 import 'package:hazard_app/features/shared/views/widgets/round_button.dart';
 import 'package:hazard_app/others/app_colors.dart';
@@ -20,6 +23,8 @@ class SelectedLocationPreview extends ConsumerStatefulWidget {
 
 class _SelectedLocationPreviewState
     extends ConsumerState<SelectedLocationPreview> {
+  bool _saving = false;
+
   @override
   Widget build(BuildContext context) {
     final selectedLocation = ref.watch(
@@ -92,45 +97,46 @@ class _SelectedLocationPreviewState
     );
   }
 
+  /// Owner, 6 Dec 2026: a place you searched offers two things only, see
+  /// the route or save it. Route opens the route already checked.
   Widget _actionButtonsBuilder() {
+    final selected = ref.watch(providerOfMap.select((v) => v.selectedLocation));
+    final subs = ref.watch(
+      providerOfMyLocationSubscriptions.select((s) => s.locationSubscriptions),
+    );
+    final isSaved =
+        selected != null &&
+        subs.any(
+          (s) =>
+              !s.isOwnLocation &&
+              (s.center.latitude - selected.latitude).abs() < 0.0005 &&
+              (s.center.longitude - selected.longitude).abs() < 0.0005,
+        );
     return Row(
-      spacing: 5.spMin,
+      spacing: 8.spMin,
       children: [
         Expanded(
-          child: Consumer(
-            builder: (context, ref, child) {
-              final isLoading = ref.watch(
-                providerOfMap.select(
-                  (value) => value.getRouteState.maybeWhen(
-                    orElse: () => false,
-                    loading: () => true,
-                  ),
-                ),
-              );
-
-              return _buttonBuilder(
-                value: 'Start journey',
-                isLoading: isLoading,
-                icon: Icon(
-                  Icons.navigation_rounded,
-                  size: 18.spMin,
-                  color: AppColors.white,
-                ),
-                onPressed: _startJourney,
-              );
-            },
+          child: _buttonBuilder(
+            value: 'Route',
+            icon: Icon(
+              Icons.alt_route_rounded,
+              size: 18.spMin,
+              color: AppColors.white,
+            ),
+            onPressed: _openRoute,
           ),
         ),
         Expanded(
           child: _buttonBuilder(
-            value: 'Check route',
+            value: isSaved ? 'Saved' : 'Save',
+            isLoading: _saving,
             icon: Icon(
-              Icons.alt_route_rounded,
+              isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
               size: 18.spMin,
               color: AppColors.ink,
             ),
             isFilled: false,
-            onPressed: _openCheckRoute,
+            onPressed: isSaved || _saving ? null : _save,
           ),
         ),
       ],
@@ -192,26 +198,47 @@ class _SelectedLocationPreviewState
     ref.read(providerOfMapSearchTextEditingController).clear();
   }
 
-  /// Opens Check a route for the selected place so the person can review the
-  /// modes and routes before deciding.
-  Future<void> _openCheckRoute() async {
+  /// Opens the route to the selected place, already checked for alerts.
+  Future<void> _openRoute() async {
     final selectedLocation = ref.read(providerOfMap).selectedLocation;
     if (selectedLocation == null) return;
-    await CheckRouteScreen.open(
-      context,
-      destination: selectedLocation,
-      checkOnOpen: false,
-    );
-  }
-
-  /// Jumps straight into the route flow for the selected place.
-  Future<void> _startJourney() async {
-    final selectedLocation = ref.read(providerOfMap).selectedLocation;
-    if (selectedLocation == null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     await CheckRouteScreen.open(
       context,
       destination: selectedLocation,
       checkOnOpen: true,
     );
+  }
+
+  /// Saves the selected place so ALRT watches it for alerts.
+  Future<void> _save() async {
+    final l = ref.read(providerOfMap).selectedLocation;
+    if (l == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final name = l.displayName;
+      await savePlaceForAlerts(
+        context: context,
+        ref: ref,
+        place: GooglePlace(
+          placeId: 'map-${l.latitude},${l.longitude}',
+          description: l.address ?? name,
+          latitude: l.latitude,
+          longitude: l.longitude,
+          name: name,
+          address: l.address ?? '',
+          bounds:
+              l.bounds ??
+              AlrtLocationBounds(
+                northeastLat: l.latitude,
+                northeastLng: l.longitude,
+                southwestLat: l.latitude,
+                southwestLng: l.longitude,
+              ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 }
