@@ -12,7 +12,13 @@ import {
 } from "../services/password_reset.service.js";
 
 const SITE_URL = "https://safetyalrt.com";
-const GET_APP_URL = "https://safetyalrt.com/get";
+// safetyalrt.com/get does not exist (404, 6 Dec 2026): link the stores directly.
+const APP_STORE_URL = "https://apps.apple.com/app/id6753893705";
+const PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.safetyalrt.alrt";
+/** The store for the visitor's phone; App Store when it cannot tell. */
+export const storeUrlFor = (userAgent: string | undefined): string =>
+  /android/i.test(userAgent ?? "") ? PLAY_STORE_URL : APP_STORE_URL;
 // Shared share cards are read anywhere in the world, which is exactly why
 // this cannot name one country's number (product owner 2026-08-05,
 // reaffirmed 2026-08-06).
@@ -207,11 +213,16 @@ type ShareableHazard = NonNullable<
 const sharePage = async (
   hazard: ShareableHazard,
   base: string = SITE_URL,
+  getAppUrl: string = APP_STORE_URL,
 ): Promise<string> => {
   const label = await shareLevelLabel(hazard);
-  const heading = label
-    ? `${escapeHtml(label)}: ${escapeHtml(hazard.title)}`
-    : escapeHtml(hazard.title);
+  // No repeat when the agency's title already opens with the level.
+  const titleHasLevel =
+    label !== "" && hazard.title.trim().toLowerCase().startsWith(label.toLowerCase());
+  const heading =
+    label && !titleHasLevel
+      ? `${escapeHtml(label)}: ${escapeHtml(hazard.title)}`
+      : escapeHtml(hazard.title);
   const color = severityColor(hazard.severity);
   const title = escapeHtml(hazard.title);
   const location = hazard.locationName ? escapeHtml(hazard.locationName) : "";
@@ -292,10 +303,10 @@ const sharePage = async (
       </ul>`
           : ""
       }
-      <a class="open-cta" href="${GET_APP_URL}">Get Safety ALRT</a>
+      <a class="open-cta" href="${getAppUrl}">Get Safety ALRT</a>
       <div class="stores">
-        <a href="${GET_APP_URL}">App Store</a>
-        <a href="${GET_APP_URL}">Google Play</a>
+        <a href="${APP_STORE_URL}">App Store</a>
+        <a href="${PLAY_STORE_URL}">Google Play</a>
       </div>
       <p class="disclaimer">${DISCLAIMER}</p>
     </div>
@@ -325,7 +336,15 @@ export const shareAlertPageController = async (
       return;
     }
 
-    res.status(200).send(await sharePage(hazard, shareBase(req.get("host"))));
+    res
+      .status(200)
+      .send(
+        await sharePage(
+          hazard,
+          shareBase(req.get("host")),
+          storeUrlFor(req.get("user-agent")),
+        ),
+      );
   } catch (error) {
     next(error);
   }

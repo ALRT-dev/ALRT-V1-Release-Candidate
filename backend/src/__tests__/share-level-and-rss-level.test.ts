@@ -70,7 +70,9 @@ describe("level word on a shared alert", () => {
 });
 
 describe("share page", () => {
-  const render = async (row: Record<string, unknown>) => {
+  let ua = "";
+  const render = async (row: Record<string, unknown>, userAgent = "") => {
+    ua = userAgent;
     Object.assign(hazardRow, {
       id: "nswTransport-1",
       title: "Crash Car",
@@ -99,7 +101,10 @@ describe("share page", () => {
       }),
     };
     await shareAlertPageController(
-      { params: { id: "nswTransport-1" }, get: () => "api-test.safetyalrt.com" } as any,
+      {
+        params: { id: "nswTransport-1" },
+        get: (h: string) => (h === "host" ? "api-test.safetyalrt.com" : ua),
+      } as any,
       res,
       vi.fn(),
     );
@@ -121,5 +126,23 @@ describe("share page", () => {
     const html = await render({});
     expect(html).toContain('og:url" content="https://api-test.safetyalrt.com/share/alert/nswTransport-1"');
     expect(html).not.toContain("safetyalrt.com/a/");
+  });
+
+  it("store links are live and the button follows the phone", async () => {
+    const iphone = await render({}, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)");
+    expect(iphone).toContain('open-cta" href="https://apps.apple.com/app/id6753893705"');
+    const android = await render({}, "Mozilla/5.0 (Linux; Android 15)");
+    expect(android).toContain('open-cta" href="https://play.google.com/store/apps/details?id=com.safetyalrt.alrt"');
+    expect(android).not.toContain("safetyalrt.com/get");
+  });
+
+  it("does not repeat a level the agency title already starts with", async () => {
+    const html = await render({
+      title: "Bushfire Watch and Act - MONITOR CONDITIONS - Bodallin",
+      isAwsCompliant: true,
+      nativeWarningLevel: "Bushfire Watch and Act",
+      severity: "watchAndAct",
+    });
+    expect(html).toContain("<title>Bushfire Watch and Act - MONITOR CONDITIONS - Bodallin | Safety ALRT</title>");
   });
 });
