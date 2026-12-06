@@ -199,6 +199,9 @@ import prisma from "../utils/prisma_client.util.js";
 import { SyncHazardsFromExternalSourceOption } from "../enums/sync_hazards_from_external_source_option_types.js";
 import { getTemplateRegistry } from "../services/alert_templates.service.js";
 import { defaultTemplatePack } from "../utils/alert_templates.util.js";
+import { invalidateHazardListCaches } from '../services/hazard_cache.service.js';
+import { sendPushNotificationAboutNewHazard } from '../services/notification.service.js';
+import { sendSocketEventAboutHazardToSubscribers } from '../services/socket.service.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -242,6 +245,32 @@ describe("summarizeAndPostHazards – AI fallback (R-03)", () => {
     (prisma.hazard.findUnique as any).mockResolvedValue(null);
     // Default: create succeeds
     (prisma.hazard.create as any).mockResolvedValue(fakeCreatedHazard);
+  });
+
+  it.each(['Safe', 'False Alarm'])('expires a stored Vic %s update without creating or notifying', async(status) => {
+    vi.mocked(prisma.hazard.findUnique).mockResolvedValue({...fakeCreatedHazard,sourceId:'viceFire',expiresAt:new Date('2099-01-01')} as any);
+    const data=makeHazardData({source:{id:'viceFire',name:'VicEmergency'},sourceLifecycle:'resolved',description:`Type: ${status==='False Alarm'?'FALSE ALARM':'GRASS'}\nLocation: Example\nStatus: ${status}`,expiresAt:new Date()});
+    const result=await summarizeAndPostHazards({hazardDatas:[data as any],syncOption:SyncHazardsFromExternalSourceOption.ignoreExisting,severityBandFilters:new Map()});
+    expect(result).toEqual([]);
+    expect(prisma.hazard.update).toHaveBeenCalledWith({where:{id:data.id},data:{expiresAt:expect.any(Date)}});
+    expect(vi.mocked(prisma.hazard.update).mock.calls[0]![0].data.expiresAt!.valueOf()).toBeLessThanOrEqual(Date.now());
+    expect(prisma.hazard.create).not.toHaveBeenCalled();
+    expect(prisma.hazard.upsert).not.toHaveBeenCalled();
+    expect(summarizeHazard).not.toHaveBeenCalled();
+    expect(sendPushNotificationAboutNewHazard).not.toHaveBeenCalled();
+    expect(sendSocketEventAboutHazardToSubscribers).not.toHaveBeenCalled();
+    expect(invalidateHazardListCaches).toHaveBeenCalledOnce();
+  });
+
+  it.each([null,'anotherSource'])('does not insert or expire a resolved Vic item whose existing source is %s', async(sourceId) => {
+    vi.mocked(prisma.hazard.findUnique).mockResolvedValue(sourceId?{...fakeCreatedHazard,sourceId,expiresAt:new Date('2099-01-01')} as any:null);
+    await summarizeAndPostHazards({hazardDatas:[makeHazardData({source:{id:'viceFire',name:'VicEmergency'},sourceLifecycle:'resolved'}) as any],syncOption:SyncHazardsFromExternalSourceOption.ignoreExisting,severityBandFilters:new Map()});
+    expect(prisma.hazard.update).not.toHaveBeenCalled();
+    expect(prisma.hazard.create).not.toHaveBeenCalled();
+    expect(prisma.hazard.upsert).not.toHaveBeenCalled();
+    expect(summarizeHazard).not.toHaveBeenCalled();
+    expect(sendPushNotificationAboutNewHazard).not.toHaveBeenCalled();
+    expect(invalidateHazardListCaches).not.toHaveBeenCalled();
   });
 
   it("creates the hazard with raw data when AI summarisation throws", async () => {
