@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hazard_app/features/shared/utils/alert_text_util.dart';
 import 'package:hazard_app/features/shared/views/widgets/agency_content_sections.dart';
 
 // Owner review, 13 November 2026: every official alert shows the same
 // sections in the same order, whatever path its content took.
+/// The alert cards size text with ScreenUtil, as in the app.
+Widget _su(final Widget app) => ScreenUtilInit(
+  designSize: const Size(375, 812),
+  builder: (_, __) => app,
+);
+
 void main() {
   group('older alerts adapted to the structured card', () {
     test('agency lines stay agency; unreviewed old ALRT lines are dropped', () {
@@ -65,7 +72,7 @@ void main() {
   testWidgets('no level card and no area card: area folds into facts', (
     tester,
   ) async {
-    await tester.pumpWidget(
+    await tester.pumpWidget(_su(
       const MaterialApp(
         home: Scaffold(
           body: AgencyContentSections(
@@ -81,8 +88,7 @@ void main() {
             },
           ),
         ),
-      ),
-    );
+      )));
     expect(find.text('AGENCY WARNING'), findsNothing);
     expect(find.text('AFFECTED AREA'), findsNothing);
     expect(find.text('Areas: Wisemans Ferry, Spencer.'), findsOneWidget);

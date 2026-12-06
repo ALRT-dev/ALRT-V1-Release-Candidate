@@ -7,14 +7,18 @@ import 'package:hazard_app/features/shared/views/widgets/agency_content_sections
 import 'package:hazard_app/features/profile/views/widgets/for_you_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// The alert cards size text with ScreenUtil, as in the app.
+Widget _screen(final Widget child) => ScreenUtilInit(
+  designSize: const Size(375, 812),
+  builder: (_, __) => MaterialApp(home: Scaffold(body: child)),
+);
+
 void main() {
   testWidgets('sparse source explains missing advice instead of hiding section', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(
-      body: AgencyContentSections(content: {
-        'facts': ['An active alarm was reported in Claremont.'],
-        'officialActions': [], 'alrtSuggestions': [],
-      }),
-    )));
+    await tester.pumpWidget(_screen(const AgencyContentSections(content: {
+      'facts': ['An active alarm was reported in Claremont.'],
+      'officialActions': [], 'alrtSuggestions': [],
+    })));
     expect(find.text('WHAT TO DO'), findsOneWidget);
     expect(find.textContaining('Agency instructions are not available in this view.'), findsOneWidget);
     expect(find.textContaining('has not published'), findsNothing);
@@ -22,10 +26,7 @@ void main() {
   testWidgets(
     'one agency instruction is topped up with labelled ALRT safety advice (owner, 9 Nov 2026 evening)',
     (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: AgencyContentSections(
+      await tester.pumpWidget(_screen(const AgencyContentSections(
               sourceName: 'Agency',
               officialIntro: 'Agency issued an incident.',
               content: {
@@ -41,10 +42,7 @@ void main() {
                 'officialActions': ['Avoid Example Road.'],
                 'alrtSuggestions': ['Consider reviewing your travel plans.'],
               },
-            ),
-          ),
-        ),
-      );
+            )));
       expect(
         find.text('Consider reviewing your travel plans.'),
         findsOneWidget,

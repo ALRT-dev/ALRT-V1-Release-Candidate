@@ -3,21 +3,28 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hazard_app/features/shared/views/widgets/agency_content_sections.dart';
 
+/// The alert cards size text with ScreenUtil, as in the app.
+Widget _su(final Widget app) => ScreenUtilInit(
+  designSize: const Size(375, 812),
+  builder: (_, __) => app,
+);
+
 void main() {
   testWidgets('always retains facts heading when extraction has no verified facts', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: Scaffold(body:
+    await tester.pumpWidget(_su(const MaterialApp(home: Scaffold(body:
       AgencyContentSections(sourceName:'DFES WA',content:{'facts':[],
-        'officialActions':[], 'alrtSuggestions':[]}))));
+        'officialActions':[], 'alrtSuggestions':[]})))));
     expect(find.text('WHAT WE KNOW'), findsOneWidget);
     expect(find.text('Reported by DFES WA'), findsOneWidget);
   });
   testWidgets(
     'recognised sparse source explains limits without implying extraction failed',
     (tester) async {
-      await tester.pumpWidget(
+      await tester.pumpWidget(_su(
         const MaterialApp(
           home: Scaffold(
             body: AgencyContentSections(
@@ -31,8 +38,7 @@ void main() {
               },
             ),
           ),
-        ),
-      );
+        )));
       expect(
         find.text('The cause and extent are not supplied in this feed.'),
         findsOneWidget,
@@ -66,7 +72,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final key = GlobalKey();
-    await tester.pumpWidget(
+    await tester.pumpWidget(_su(
       MaterialApp(
         theme: ThemeData(fontFamily: 'Poppins'),
         home: Scaffold(
@@ -107,8 +113,7 @@ void main() {
             ),
           ),
         ),
-      ),
-    );
+      )));
     await tester.pumpAndSettle();
     final boundary =
         key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
@@ -129,7 +134,7 @@ void main() {
   testWidgets('sparse incident keeps advice and collapses metadata', (
     tester,
   ) async {
-    await tester.pumpWidget(
+    await tester.pumpWidget(_su(
       const MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
@@ -149,8 +154,7 @@ void main() {
             ),
           ),
         ),
-      ),
-    );
+      )));
     expect(find.text('WHAT TO DO'), findsOneWidget);
     expect(find.text('ALRT safety advice'), findsOneWidget);
     expect(find.text('Consider checking Emergency WA.'), findsOneWidget);
