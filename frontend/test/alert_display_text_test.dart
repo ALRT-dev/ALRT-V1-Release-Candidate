@@ -7,9 +7,27 @@ import 'package:hazard_app/features/shared/models/hazard_model.dart';
 import 'package:hazard_app/features/shared/models/app_user_model.dart';
 import 'package:hazard_app/features/shared/models/hazard_category_model.dart';
 import 'package:hazard_app/features/shared/models/hazard_source_model.dart';
+import 'package:hazard_app/features/shared/enums/hazard_severity_types.dart';
 import 'package:hazard_app/features/shared/views/widgets/alert_card_style.dart';
 
 void main() {
+  test('AWS summaries keep the official level with natural grammar', () {
+    for (final entry in {
+      HazardSeverity.advice: 'has issued Advice',
+      HazardSeverity.watchAndAct: 'has issued a Watch and Act',
+      HazardSeverity.emergency: 'has issued an Emergency Warning',
+    }.entries) {
+      final line = AlertCardStyle.plainTermsOf(
+        isOfficial: true,
+        isAws: true,
+        severity: entry.key,
+        categoryName: 'Bushfire',
+        sourceName: 'DFES WA',
+        title: 'Bushfire in Wannamal',
+      );
+      expect(line, 'DFES WA ${entry.value} for a bushfire in Wannamal.');
+    }
+  });
   test(
     'official plain terms attributes the reported incident to the real source',
     () {

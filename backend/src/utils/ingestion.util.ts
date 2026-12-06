@@ -24,6 +24,11 @@ import {
 import { waqiRatingFor, waqiRatingMeaning } from "./waqi_rating.util.js";
 import { actIncidentTime, isActAmbulanceCallout } from "./act_incident_content.util.js";
 import { epochMsDate } from "./nsw_traffic_content.util.js";
+import { isVicNonIncident } from "./vic_incident_content.util.js";
+import {
+  awsLevelFromRssCategory,
+  BUSHFIRE_ONLY_RSS_PREFIXES,
+} from "./rss_warning_level.util.js";
 import {
   awsCompliantSeverities,
   getSeverityBandFromAQI,
@@ -548,6 +553,8 @@ export async function parseRSSFeedToHazards({
 
   // ACT ambulance call-outs are never alerts (owner, 24 November 2026: they
   // could invade privacy). They are dropped before anything is stored.
+  // Vic resolutions must retain their IDs so ingestion can expire an already
+  // stored incident. They are consumed before active-card processing.
   const items =
     idPrefix === "actEs"
       ? feed.items.filter(
@@ -559,6 +566,8 @@ export async function parseRSSFeedToHazards({
       : feed.items;
 
   return items.map((item) => {
+    const resolvedVic = idPrefix === "viceFire" &&
+      isVicNonIncident(item.content || item.description || "");
     const title = cleanRSSTitle(item.title || "Untitled Incident");
     let description = cleanDescription(item.content || item.description || "");
 
@@ -576,12 +585,29 @@ export async function parseRSSFeedToHazards({
         `${idPrefix}-${extractIdFromGUID(item.guid)}`) ||
       (item.id && `${idPrefix}-${item.id}`);
 
-    const { severity, severityBand, category, fireStatus, isAwsCompliant } =
-      getHazardAttributesFromDescription(description, availableCategories);
+    const awsLevel = awsLevelFromRssCategory(alertLevel);
+    const attributes = getHazardAttributesFromDescription(
+      description,
+      availableCategories,
+    );
+    const { severity, severityBand, fireStatus } = attributes;
+    let { category, isAwsCompliant } = attributes;
+    // A bushfire-only feed item whose text matched nothing better is a
+    // bushfire (was filed as "Other", which also dropped its AWS level).
+    if (category.id === "other" && BUSHFIRE_ONLY_RSS_PREFIXES.has(idPrefix)) {
+      const bushfire = availableCategories.find((c) => c.id === "bushfire");
+      if (bushfire) {
+        category = bushfire;
+        isAwsCompliant =
+          awsCompliantSeverities.includes(severity) &&
+          awsCompliantCategoryIds.includes(bushfire.id);
+      }
+    }
 
     const hazard: HazardDataWithRelations = {
       id,
       title,
+      ...(resolvedVic && {sourceLifecycle: "resolved" as const, expiresAt: new Date()}),
       severity,
       severityBand,
       category,
@@ -592,6 +618,8 @@ export async function parseRSSFeedToHazards({
       description,
       latitude,
       longitude,
+      // Owner, 9 Nov 2026: the agency's AWS level is always kept and shown.
+      ...(awsLevel && { nativeWarningLevel: awsLevel, jurisdictionCountry: "AU" }),
       // ACT ESA's pubDate is when the feed was generated, the same for every
       // item and new on every poll (owner, 17 November 2026: wrong times and
       // a reprocess every 15 minutes). The incident's own Time of Call is
@@ -2008,8 +2036,16 @@ export function parseNTFireAndRescueToHazards({
         ? parseValidDate(properties._dateclosed)
         : null;
 
+      // NT calls a planned burn a "Permit Burn". Resolve this structured
+      // event type against the existing catalog, before generic body keywords
+      // can turn it into Other or a bushfire mentioned only in update advice.
+      const eventType = String(properties?._eventtype || properties?.["Fire Type"] || "").trim();
+      const permitBurnCategory = /^permit\s+burn$/i.test(eventType)
+        ? availableCategories.find((candidate) => candidate.id === "plannedBurn")
+        : undefined;
       const { severity, severityBand, category, fireStatus, isAwsCompliant } =
-        getHazardAttributesFromDescription(description, availableCategories);
+        getHazardAttributesFromDescription(description, availableCategories, undefined,
+          permitBurnCategory ? { category: permitBurnCategory } : undefined);
 
       const hazard: HazardDataWithRelations = {
         ...(hazardId && { id: hazardId }),

@@ -86,10 +86,11 @@ const cardSvg = (input: ShareCardInput): string => {
   const meta = escapeXml(metaParts.join("  ·  ").slice(0, 90));
 
   const badgeText = escapeXml(
-    (input.sourceName
-      ? `${input.sourceName}  ·  ${input.severityLabel}`
-      : input.severityLabel
-    ).toUpperCase(),
+    // Only AWS alerts carry a level word; others show the source alone.
+    [input.sourceName, input.severityLabel]
+      .filter((part): part is string => Boolean(part && part.trim()))
+      .join("  ·  ")
+      .toUpperCase(),
   );
   // Approximate badge pill width from character count at 26px uppercase.
   const badgeWidth = Math.min(1040, badgeText.length * 17 + 56);

@@ -5,7 +5,8 @@ import 'package:hazard_app/features/profile/models/for_you_library.dart';
 import 'package:hazard_app/features/profile/models/safety_cohort.dart';
 
 void main() {
-  const dfes = 'Warning Type: Bushfire Advice\n'
+  const dfes =
+      'Warning Type: Bushfire Advice\n'
       'Region: METRO NORTH COASTAL\n'
       'A Bushfire Advice is in place for people in an area in BAMBUN.\n'
       '• There is no threat to lives or homes. The fire is contained.\n'
@@ -57,12 +58,18 @@ void main() {
       expect(none.length, greaterThanOrEqualTo(3));
       expect(none.first, 'A community member has reported: Smell of gas.');
       expect(AlertTextUtil.communityPoints(null, null).isNotEmpty, isTrue);
-      expect(AlertTextUtil.communityPoints('A', 'Strong smell near the park').length, 3);
+      expect(
+        AlertTextUtil.communityPoints('A', 'Strong smell near the park').length,
+        3,
+      );
     });
 
     test('fallback line names the agency and never says no advice', () {
       final line = AlertTextUtil.followAgencyLine('DFES');
-      expect(line, 'If you are near the area, be ready to follow DFES instructions.');
+      expect(
+        line,
+        'If you are near the area, be ready to follow DFES instructions.',
+      );
       expect(line.toLowerCase().contains('no advice'), isFalse);
     });
 
@@ -137,19 +144,25 @@ void main() {
     });
 
     test('keyFacts returns nothing for text with no specifics', () {
-      expect(AlertGuidanceLibrary.keyFacts('A fire is burning. Stay safe.'), isEmpty);
+      expect(
+        AlertGuidanceLibrary.keyFacts('A fire is burning. Stay safe.'),
+        isEmpty,
+      );
     });
 
-    test('ensureMinPoints pads a terse source to at least three actionable points', () {
-      final points = AlertTextUtil.ensureMinPoints(
-        ['DFES has issued a bushfire incident at Toodyay.'],
-        'bushfire',
-        3,
-      );
-      expect(points.length, greaterThanOrEqualTo(3));
-      // Never just "an incident has occurred" — the top-up lines are actionable.
-      expect(points.every((p) => p.trim().isNotEmpty), isTrue);
-    });
+    test(
+      'ensureMinPoints pads a terse source to at least three actionable points',
+      () {
+        final points = AlertTextUtil.ensureMinPoints(
+          ['DFES has issued a bushfire incident at Toodyay.'],
+          'bushfire',
+          3,
+        );
+        expect(points.length, greaterThanOrEqualTo(3));
+        // Never just "an incident has occurred" — the top-up lines are actionable.
+        expect(points.every((p) => p.trim().isNotEmpty), isTrue);
+      },
+    );
 
     test('community report never reads as a single vague incident line', () {
       final points = AlertTextUtil.communityPoints('Smell of gas', null);
@@ -160,8 +173,7 @@ void main() {
   group('global rows', () {
     test('region-agnostic — no Australian wording', () {
       for (final line in ForYouLibrary.globalRows.values) {
-        expect(line.toLowerCase().contains('australia'), isFalse,
-            reason: line);
+        expect(line.toLowerCase().contains('australia'), isFalse, reason: line);
         expect(line.contains('is a good idea'), isFalse, reason: line);
       }
       expect(ForYouLibrary.globalRows.length, SafetyCohort.values.length);
@@ -192,7 +204,7 @@ void main() {
     test('already-"incident" type is not doubled', () {
       expect(
         AlertTextUtil.issuedLine('DFES', 'incident', 'Bambun'),
-        'DFES has issued a incident at Bambun.',
+        'DFES has issued an incident at Bambun.',
       );
     });
   });

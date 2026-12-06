@@ -158,14 +158,15 @@ abstract final class AlertTextUtil {
           : '$agency has reported an incident.';
     }
     final typePhrase = type.startsWith('incident') ? type : '$type incident';
+    final article = 'aeiou'.contains(typePhrase[0]) ? 'an' : 'a';
     if (agency.isEmpty) {
       return place.isEmpty
-          ? 'A $typePhrase has been reported.'
-          : 'A $typePhrase has been reported at $place.';
+          ? '${article == 'an' ? 'An' : 'A'} $typePhrase has been reported.'
+          : '${article == 'an' ? 'An' : 'A'} $typePhrase has been reported at $place.';
     }
     return place.isEmpty
-        ? '$agency has issued a $typePhrase.'
-        : '$agency has issued a $typePhrase at $place.';
+        ? '$agency has issued $article $typePhrase.'
+        : '$agency has issued $article $typePhrase at $place.';
   }
 
   /// What we know for a community report: what was reported, what the
@@ -186,7 +187,9 @@ abstract final class AlertTextUtil {
     if (d.isNotEmpty && d.toLowerCase() != t.toLowerCase()) {
       out.add(d.length > 160 ? '${d.substring(0, 157).trim()}...' : d);
     }
-    out.add('This report is unverified and has not been confirmed by an official source.');
+    out.add(
+      'This report is unverified and has not been confirmed by an official source.',
+    );
     // A report alone is not actionable. Add what the reader can do now, so a
     // community alert never reads as just "an incident has occurred".
     if (out.length < maxPoints) {
@@ -222,9 +225,7 @@ abstract final class AlertTextUtil {
   /// the agency's list is reachable behind the "Show all" expander.
   static List<String> capActions(final List<String> actions) {
     final ranked = AlertGuidanceLibrary.rankActions(actions);
-    return ranked.length <= maxPoints
-        ? ranked
-        : ranked.sublist(0, maxPoints);
+    return ranked.length <= maxPoints ? ranked : ranked.sublist(0, maxPoints);
   }
 
   /// Shown only when the agency gave no instruction. Points at the agency;
@@ -247,7 +248,7 @@ abstract final class AlertTextUtil {
     final name = (agencyName ?? '').trim();
     return name.isEmpty
         ? 'If you are near the area, be ready to follow the instructions of '
-            'the emergency services.'
+              'the emergency services.'
         : 'If you are near the area, be ready to follow $name instructions.';
   }
 }
