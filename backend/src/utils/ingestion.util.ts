@@ -553,8 +553,8 @@ export async function parseRSSFeedToHazards({
 
   // ACT ambulance call-outs are never alerts (owner, 24 November 2026: they
   // could invade privacy). They are dropped before anything is stored.
-  // VicEmergency false alarms and incidents the agency lists as Safe are not
-  // current hazards (owner: never show old or outdated alerts).
+  // Vic resolutions must retain their IDs so ingestion can expire an already
+  // stored incident. They are consumed before active-card processing.
   const items =
     idPrefix === "actEs"
       ? feed.items.filter(
@@ -563,13 +563,11 @@ export async function parseRSSFeedToHazards({
               cleanDescription(item.content || item.description || ""),
             ),
         )
-      : idPrefix === "viceFire"
-        ? feed.items.filter(
-            (item) => !isVicNonIncident(item.content || item.description || ""),
-          )
-        : feed.items;
+      : feed.items;
 
   return items.map((item) => {
+    const resolvedVic = idPrefix === "viceFire" &&
+      isVicNonIncident(item.content || item.description || "");
     const title = cleanRSSTitle(item.title || "Untitled Incident");
     let description = cleanDescription(item.content || item.description || "");
 
@@ -609,6 +607,7 @@ export async function parseRSSFeedToHazards({
     const hazard: HazardDataWithRelations = {
       id,
       title,
+      ...(resolvedVic && {sourceLifecycle: "resolved" as const, expiresAt: new Date()}),
       severity,
       severityBand,
       category,

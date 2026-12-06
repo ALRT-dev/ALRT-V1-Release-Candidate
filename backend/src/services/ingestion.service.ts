@@ -507,6 +507,7 @@ export const summarizeAndPostHazards = async ({
 
     const priorSourceDetails = new Map<string, unknown>();
     const currencyById = new Map<string, Currency>();
+    let expiredVicIncident = false;
     let otherCategory: HazardCategory | null | undefined;
     let templateRelease: TemplateRelease | null = null;
     try { templateRelease = (await getTemplateRegistry()).published; }
@@ -534,6 +535,19 @@ export const summarizeAndPostHazards = async ({
         const existing = await prisma.hazard.findUnique({
           where: { id: hazardData.id },
         });
+
+        // A resolution is an update to an existing incident, never a new
+        // alert. Consume it before filters, geocoding, AI and notifications.
+        if (hazardData.source?.id === ExternalSourceId.viceFire &&
+            hazardData.sourceLifecycle === "resolved") {
+          const now = new Date();
+          if (existing?.sourceId === ExternalSourceId.viceFire &&
+              (!existing.expiresAt || existing.expiresAt > now)) {
+            await prisma.hazard.update({where: {id: existing.id}, data: {expiresAt: now}});
+            expiredVicIncident = true;
+          }
+          continue;
+        }
 
         if (existing && existing.sourceId === hazardData.source?.id) priorSourceDetails.set(hazardData.id, existing.contentDetails);
 
@@ -734,6 +748,7 @@ export const summarizeAndPostHazards = async ({
       }
     }
 
+    if (expiredVicIncident) await invalidateHazardListCaches();
     if (hazardsToProcess.length === 0) {
       return [];
     }
