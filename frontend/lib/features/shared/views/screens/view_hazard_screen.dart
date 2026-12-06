@@ -47,10 +47,10 @@ import 'package:hazard_app/features/shared/utils/share_alert.dart';
 import 'package:hazard_app/features/shared/utils/alert_text_util.dart';
 import 'package:hazard_app/features/shared/views/widgets/alert_card_style.dart';
 import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_footer_card.dart';
 import 'package:hazard_app/features/shared/views/widgets/alert_source_heading.dart';
 import 'package:hazard_app/features/shared/views/widgets/alert_people_share_card.dart';
 import 'package:hazard_app/features/shared/views/widgets/category_glyph.dart';
-import 'package:hazard_app/features/shared/views/widgets/hazard_artwork.dart';
 import 'package:hazard_app/features/shared/views/widgets/report_content_sheet.dart';
 import 'package:hazard_app/features/shared/views/widgets/small_map_view.dart';
 import 'package:hazard_app/features/shared/views/widgets/view_hazard_widgets/hazard_medias_carousel.dart';
@@ -86,10 +86,6 @@ class ViewHazardScreen extends ConsumerStatefulWidget {
 
 class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
   late final provider = providerOfViewHazard(widget.args.hazard.id!);
-
-  /// Attribution shows one compact line until the reader asks for the
-  /// licence and copyright detail.
-  bool _attributionExpanded = false;
 
   /// Whether this alert is being read aloud right now. Drives the lit
   /// Listen button, and is cleared when the speech ends on its own.
@@ -235,9 +231,16 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
         final agency = hazard.displaySourceName;
 
         if (!isFollowing) {
+          // Owner, 7 Dec 2026: Follow is the same small pill as Following,
+          // in the header row, not a full-width button.
           return _detailSectionCard(
             children: [
-              _detailSectionLabel('UPDATES'),
+              Row(
+                children: [
+                  Expanded(child: _detailSectionLabel('UPDATES')),
+                  _followPill(isFollowing: false, onTap: toggle),
+                ],
+              ),
               8.hSizedBox,
               Text(
                 'Get every update as it happens.',
@@ -254,16 +257,10 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
                     ? "Follow and we'll notify you when this report changes, and show each update here."
                     : "Follow and we'll notify you when $agency changes this alert, and show each update here.",
                 style: TextStyle(
-                  fontSize: 13.5.spMin,
+                  fontSize: AlertControlStyle.bodySize.spMin,
                   height: 1.45,
                   color: AppColors.mediumGrey,
                 ),
-              ),
-              14.hSizedBox,
-              _gradientPillButton(
-                icon: LucideIcons.bell,
-                label: 'Follow this alert',
-                onTap: toggle,
               ),
             ],
           );
@@ -520,70 +517,6 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
     );
   }
 
-  /// The orange gradient pill (the locked header gradient), full width.
-  Widget _gradientPillButton({
-    required final IconData icon,
-    required final String label,
-    required final VoidCallback onTap,
-  }) {
-    final radius = BorderRadius.circular(AlertControlStyle.actionRadius);
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [AppColors.orange300, AppColors.red200],
-          ),
-          borderRadius: radius,
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x33FF6B00),
-              blurRadius: 12,
-              offset: Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          color: AppColors.transparent,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, size: 17.spMin, color: AppColors.white),
-                    8.wSizedBox,
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 15.spMin,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// Shows structured timeline with event/posted/updated/expiry times
   Widget _buildTimelineSection() {
     return Consumer(
@@ -595,12 +528,10 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
         if (!ref.watch(providerOfFollowedAlerts).contains(hazard.id)) {
           return const SizedBox.shrink();
         }
-        return Card(
-          elevation: 0,
-          child: ExpansionTile(
-            title: const Text('Source & time details'),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [
+        return AlertFooterCard(
+          icon: LucideIcons.clock,
+          title: 'Source and time details',
+          children: [
               if (hazard.occurredAt != null)
                 _timelineRow(
                   icon: LucideIcons.clock,
@@ -631,8 +562,7 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
                   value: _formatTimestamp(hazard.expiresAt!),
                   color: AppColors.mediumGrey,
                 ),
-            ],
-          ),
+          ],
         );
       },
     );
@@ -1116,7 +1046,9 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
               color: color,
             )
           else
-            HazardArtwork(hazard: hazard, size: 20.spMin),
+            // Owner, 7 Dec 2026: the pill shows the category's own icon,
+            // never the alert's shape artwork.
+            CategoryGlyph(category: category, size: 20.spMin),
           6.wSizedBox,
           Flexible(
             child: Text(
@@ -1584,6 +1516,10 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
         _buildCommunityVoteSection(),
         12.hSizedBox,
 
+        // Footer (owner, 7 Dec 2026): the agency, then source and time,
+        // then the agency's original text, all as themed cards.
+        _buildSourceSection(),
+        _buildTimelineSection(),
         // Attribution
         Consumer(
           builder: (context, ref, child) {
@@ -1599,8 +1535,6 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
                 : const SizedBox.shrink();
           },
         ),
-        _buildTimelineSection(),
-        _buildSourceSection(),
         _buildSourceFootnote(),
 
         // Data Attribution Footer (new)
@@ -2074,7 +2008,7 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
                 : 'ALRT adds the plain-terms line, which is not official '
                       'advice. ALRT never contacts emergency services for you.',
             style: TextStyle(
-              fontSize: 11.spMin,
+              fontSize: AlertControlStyle.smallSize.spMin,
               height: 1.5,
               color: AlertCardStyle.metaInk,
             ),
@@ -2125,186 +2059,74 @@ class _ViewHazardScreenState extends ConsumerState<ViewHazardScreen> {
           ),
         );
 
-        final color = const Color(0xFF37CAFF);
-
         final hasDetail =
             !isUserReported &&
             (license != null ||
                 (advisoryText?.isNotEmpty ?? false) ||
                 (copyrightText?.isNotEmpty ?? false));
 
-        // Attribution is a footnote, not a section: one compact line by
-        // default, with the licence and copyright a tap away. All of it is
-        // still here, it just no longer dominates the bottom of the alert.
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(12.spMin),
-            border: Border.all(
-              color: AppColors.lightGrey.withValues(alpha: 0.7),
-            ),
-          ),
-          padding: EdgeInsets.symmetric(
-            horizontal: 12.spMin,
-            vertical: 10.spMin,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 26.spMin,
-                    height: 26.spMin,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(7.spMin),
-                    ),
-                    child: Center(
-                      child: isUserReported
-                          ? Icon(
-                              LucideIcons.userRound,
-                              size: 15.spMin,
-                              color: AppColors.blue,
-                            )
-                          : SvgPicture.asset(
-                              'assets/icons/shield.svg',
-                              width: 15.spMin,
-                              height: 15.spMin,
-                              colorFilter: ColorFilter.mode(
-                                AppColors.blue,
-                                BlendMode.srcIn,
-                              ),
-                            ),
-                    ),
+        // Owner, 7 Dec 2026: the agency is the first themed footer card,
+        // with the licence and copyright a tap away.
+        final small = TextStyle(
+          fontSize: AlertControlStyle.smallSize.spMin,
+          height: 1.45,
+          color: AppColors.mediumGrey,
+        );
+        return AlertFooterCard(
+          icon: LucideIcons.shieldCheck,
+          iconWidget: isUserReported
+              ? Icon(
+                  LucideIcons.userRound,
+                  size: 17.spMin,
+                  color: AlertThemedCard.rule,
+                )
+              : SvgPicture.asset(
+                  'assets/icons/shield.svg',
+                  width: 17.spMin,
+                  height: 17.spMin,
+                  colorFilter: const ColorFilter.mode(
+                    AlertThemedCard.rule,
+                    BlendMode.srcIn,
                   ),
-                  10.spMin.wSizedBox,
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: source?.name ?? 'Community report',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.black,
-                            ),
-                          ),
-                          TextSpan(
-                            text: isUserReported
-                                ? '  ·  Community'
-                                : '  ·  Official source',
-                          ),
-                          if (license != null)
-                            TextSpan(text: '  ·  ${license.badgeText}'),
-                        ],
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5.spMin,
-                        height: 1.35,
-                        color: AppColors.grey,
-                      ),
-                    ),
-                  ),
-                  if (sourceLink != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => openLink(context: context, link: sourceLink),
-                      child: Padding(
-                        padding: EdgeInsets.all(5.spMin),
-                        child: Icon(
-                          LucideIcons.externalLink,
-                          size: 15.spMin,
-                          color: AppColors.grey,
-                        ),
-                      ),
-                    ),
-                  if (hasDetail)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(
-                        () => _attributionExpanded = !_attributionExpanded,
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.all(5.spMin),
-                        child: Icon(
-                          _attributionExpanded
-                              ? LucideIcons.chevronUp
-                              : LucideIcons.chevronDown,
-                          size: 18.spMin,
-                          color: AppColors.grey,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              if (hasDetail && _attributionExpanded) ...[
-                8.spMin.hSizedBox,
-                Divider(
-                  height: 1,
-                  color: AppColors.lightGrey.withValues(alpha: 0.7),
                 ),
-                8.spMin.hSizedBox,
-                if (license != null)
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: license.licenseText),
-                        if (copyrightLink != null || license.link != null) ...[
-                          const TextSpan(text: '  '),
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: GestureDetector(
-                              onTap: () => openLink(
-                                context: context,
-                                link: copyrightLink ?? license.link!,
-                              ),
-                              child: Text(
-                                'View licence',
-                                style: TextStyle(
-                                  fontSize: 11.spMin,
-                                  color: AppColors.blue,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
+          title: source?.name ?? 'Community report',
+          subtitle: [
+            isUserReported ? 'Community' : 'Official source',
+            if (license != null) license.badgeText.toLowerCase(),
+          ].join(' · '),
+          onOpenLink: sourceLink == null
+              ? null
+              : () => openLink(context: context, link: sourceLink),
+          children: !hasDetail
+              ? const []
+              : [
+                  if (license != null) Text(license.licenseText, style: small),
+                  if (copyrightLink != null || license?.link != null)
+                    GestureDetector(
+                      onTap: () => openLink(
+                        context: context,
+                        link: copyrightLink ?? license!.link!,
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.only(top: 4.spMin),
+                        child: Text(
+                          'View licence',
+                          style: small.copyWith(
+                            color: AlertThemedCard.rule,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
-                      ],
+                        ),
+                      ),
                     ),
-                    style: TextStyle(
-                      fontSize: 11.spMin,
-                      height: 1.45,
-                      color: AppColors.grey,
-                    ),
-                  ),
-                if (advisoryText?.isNotEmpty ?? false) ...[
-                  6.spMin.hSizedBox,
-                  Text(
-                    advisoryText!,
-                    style: TextStyle(
-                      fontSize: 11.spMin,
-                      height: 1.45,
-                      color: AppColors.grey,
-                    ),
-                  ),
+                  if (advisoryText?.isNotEmpty ?? false) ...[
+                    6.spMin.hSizedBox,
+                    Text(advisoryText!, style: small),
+                  ],
+                  if (copyrightText?.isNotEmpty ?? false) ...[
+                    6.spMin.hSizedBox,
+                    Text(copyrightText!, style: small),
+                  ],
                 ],
-                if (copyrightText?.isNotEmpty ?? false) ...[
-                  6.spMin.hSizedBox,
-                  Text(
-                    copyrightText!,
-                    style: TextStyle(
-                      fontSize: 11.spMin,
-                      height: 1.45,
-                      color: AppColors.grey,
-                    ),
-                  ),
-                ],
-              ],
-            ],
-          ),
         );
       },
     );

@@ -51,6 +51,11 @@ class ForYouCard extends ConsumerStatefulWidget {
 class _ForYouCardState extends ConsumerState<ForYouCard> {
   bool _expanded = false;
 
+  /// Owner, 7 Dec 2026: each ticked group is a row that opens on tap. The
+  /// first group starts open; the colours stay the groups' own.
+  final Set<SafetyCohort> _open = <SafetyCohort>{};
+  bool _seeded = false;
+
   @override
   Widget build(BuildContext context) {
     final ticked = ref.watch(providerOfSafetyProfile);
@@ -98,6 +103,10 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
         if (ticked.contains(cohort)) cohort,
     ];
     if (matched.isEmpty) return const SizedBox.shrink();
+    if (!_seeded) {
+      _seeded = true;
+      _open.add(matched.first);
+    }
 
     // Standard: maximum three lines visible at once; further matches
     // collapse behind the "Guidance for other groups" expander. Whether
@@ -159,7 +168,7 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
                   child: Text(
                     'stays on your phone',
                     style: TextStyle(
-                      fontSize: 11.spMin,
+                      fontSize: AlertControlStyle.smallSize.spMin,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
                     ),
@@ -186,7 +195,7 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
                         child: Text(
                           _expanded ? 'Show less' : 'Guidance for other groups',
                           style: TextStyle(
-                            fontSize: 11.spMin,
+                            fontSize: AlertControlStyle.smallSize.spMin,
                             color: const Color(0xFF6B6875),
                           ),
                         ),
@@ -250,7 +259,7 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
       child: Text(
         'General guidance from ALRT, not part of the official warning.',
         style: TextStyle(
-          fontSize: 11.spMin,
+          fontSize: AlertControlStyle.smallSize.spMin,
           height: 1.4,
           color: const Color(0xFF6B6875),
         ),
@@ -292,47 +301,77 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
   }
 
   Widget _lineBuilder(final SafetyCohort cohort, final String line) {
-    return Container(
-      margin: EdgeInsets.fromLTRB(14.spMin, 10.spMin, 14.spMin, 0),
-      padding: EdgeInsets.only(left: 10.spMin),
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: cohort.tintInk, width: 3),
+    final isOpen = _open.contains(cohort);
+    final label = safetyCohortDisplayLabel(cohort);
+    return Semantics(
+      button: true,
+      expanded: isOpen,
+      label: '$label guidance',
+      child: InkWell(
+        onTap: () => setState(
+          () => isOpen ? _open.remove(cohort) : _open.add(cohort),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 10.spMin,
-              vertical: 3.spMin,
-            ),
-            decoration: BoxDecoration(
-              color: cohort.tintBg,
-              borderRadius: BorderRadius.circular(
-                AlertControlStyle.profileTagRadius.spMin,
-              ),
-            ),
-            child: Text(
-              '● ${safetyCohortDisplayLabel(cohort)}',
-              style: TextStyle(
-                fontSize: 10.spMin,
-                fontWeight: FontWeight.w700,
-                color: cohort.tintInk,
-              ),
+        child: Container(
+          margin: EdgeInsets.fromLTRB(14.spMin, 10.spMin, 14.spMin, 0),
+          padding: EdgeInsets.only(left: 10.spMin),
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: cohort.tintInk, width: 3),
             ),
           ),
-          SizedBox(height: 4.spMin),
-          Text(
-            line,
-            style: TextStyle(
-              fontSize: 11.5.spMin,
-              height: 1.5,
-              color: const Color(0xFF44414C),
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 10.spMin,
+                          vertical: 3.spMin,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cohort.tintBg,
+                          borderRadius: BorderRadius.circular(
+                            AlertControlStyle.profileTagRadius.spMin,
+                          ),
+                        ),
+                        child: Text(
+                          '\u25CF $label',
+                          style: TextStyle(
+                            fontSize: AlertControlStyle.smallSize.spMin,
+                            fontWeight: FontWeight.w700,
+                            color: cohort.tintInk,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      isOpen ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                      size: 18.spMin,
+                      color: const Color(0xFF6B6875),
+                    ),
+                  ],
+                ),
+              ),
+              if (isOpen) ...[
+                SizedBox(height: 4.spMin),
+                Text(
+                  line,
+                  style: TextStyle(
+                    fontSize: AlertControlStyle.bodySize.spMin,
+                    height: 1.5,
+                    color: const Color(0xFF44414C),
+                  ),
+                ),
+                SizedBox(height: 4.spMin),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

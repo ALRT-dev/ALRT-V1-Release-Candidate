@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,6 +127,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('FOR YOU'), findsOneWidget);
+      // Owner, 7 Dec 2026: groups are rows that open on tap; open them all.
+      while (find.byIcon(LucideIcons.chevronDown).evaluate().isNotEmpty) {
+        await tester.tap(find.byIcon(LucideIcons.chevronDown).first);
+        await tester.pumpAndSettle();
+      }
       expect(
         find.textContaining('Carrying water for pets', findRichText: true),
         findsOneWidget,

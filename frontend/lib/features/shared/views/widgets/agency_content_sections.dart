@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_control_style.dart';
+import 'package:hazard_app/features/shared/views/widgets/alert_footer_card.dart';
 
 /// Source facts, official actions and ALRT safety advice render separately.
 class AgencyContentSections extends StatelessWidget {
@@ -80,9 +84,9 @@ class AgencyContentSections extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
-                      color: Color(0xFFB84500),
-                      fontSize: 12,
+                    style: TextStyle(
+                      color: const Color(0xFFB84500),
+                      fontSize: AlertControlStyle.smallSize.spMin,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.6,
                     ),
@@ -95,7 +99,10 @@ class AgencyContentSections extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF5C5C66)),
+                style: TextStyle(
+                  fontSize: AlertControlStyle.smallSize.spMin,
+                  color: const Color(0xFF5C5C66),
+                ),
               ),
             ],
             const SizedBox(height: 8),
@@ -108,10 +115,10 @@ class AgencyContentSections extends StatelessWidget {
                         text.endsWith(' advises'))
                     ? Text(
                         text,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AlertControlStyle.smallSize.spMin,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF5C5C66),
+                          color: const Color(0xFF5C5C66),
                         ),
                       )
                     : Row(
@@ -130,11 +137,11 @@ class AgencyContentSections extends StatelessWidget {
                           Expanded(
                             child: Text(
                               text,
-                              style: const TextStyle(
-                                fontSize: 14.5,
+                              style: TextStyle(
+                                fontSize: AlertControlStyle.bodySize.spMin,
                                 height: 1.5,
                                 fontWeight: FontWeight.w400,
-                                color: Color(0xFF1A1A22),
+                                color: const Color(0xFF1A1A22),
                               ),
                             ),
                           ),
@@ -201,10 +208,10 @@ class AgencyContentSections extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Text(
                 limitations,
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: AlertControlStyle.smallSize.spMin,
                   height: 1.5,
-                  color: Color(0xFF5C5C66),
+                  color: const Color(0xFF5C5C66),
                 ),
               ),
             ),
@@ -259,13 +266,9 @@ class AgencyOriginalSourceDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) => text.trim().isEmpty
       ? const SizedBox.shrink()
-      : Card(
-          elevation: 0,
-          color: Colors.white,
-          child: ExpansionTile(
-            title: const Text('Original source details'),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            children: [Text(text)],
-          ),
+      : AlertFooterCard(
+          icon: LucideIcons.fileText,
+          title: 'Original agency text',
+          children: [Text(text)],
         );
 }

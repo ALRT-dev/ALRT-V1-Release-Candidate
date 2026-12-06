@@ -284,7 +284,7 @@ void main() {
       expect(find.text('Send alert & check in'), findsNothing);
       if (!legacy) {
         expect(
-          tester.getTopLeft(find.text('Original source details')).dy,
+          tester.getTopLeft(find.text('Original agency text')).dy,
           greaterThan(
             tester
                 .getTopLeft(
