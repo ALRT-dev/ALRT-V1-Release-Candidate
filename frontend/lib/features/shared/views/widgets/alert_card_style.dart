@@ -430,7 +430,12 @@ abstract final class AlertCardStyle {
         : null;
 
     if (level != null) {
-      return '$who has issued a $level for $subject.$adviceLine';
+      final issuedLevel = switch (level) {
+        'Advice' => 'Advice',
+        'Emergency Warning' => 'an Emergency Warning',
+        _ => 'a $level',
+      };
+      return '$who has issued $issuedLevel for $subject.$adviceLine';
     }
     final reported = '${subject[0].toUpperCase()}${subject.substring(1)}';
     return '$reported was reported by $who.$adviceLine';
@@ -648,8 +653,8 @@ abstract final class AlertCardStyle {
   /// Both choices pass 4.5:1 for the locked level hexes.
   static Color inkOn(final Color background) =>
       background.computeLuminance() > 0.18
-          ? const Color(0xFF17171C)
-          : Colors.white;
+      ? const Color(0xFF17171C)
+      : Colors.white;
 
   /// The label ink for an AWS band word, by band.
   static Color bandLabelInk(final HazardSeverityBand? band) {

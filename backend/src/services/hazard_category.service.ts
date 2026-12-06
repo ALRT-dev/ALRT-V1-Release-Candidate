@@ -354,6 +354,7 @@ export const populateInitialCategories = async () => {
                 isFireRelated: true,
                 keywords: [
                   "planned burn",
+                  "permit burn",
                   "hazard reduction",
                   "controlled burn",
                   "prescribed burn",
