@@ -2037,8 +2037,16 @@ export function parseNTFireAndRescueToHazards({
         ? parseValidDate(properties._dateclosed)
         : null;
 
+      // NT calls a planned burn a "Permit Burn". Resolve this structured
+      // event type against the existing catalog, before generic body keywords
+      // can turn it into Other or a bushfire mentioned only in update advice.
+      const eventType = String(properties?._eventtype || properties?.["Fire Type"] || "").trim();
+      const permitBurnCategory = /^permit\s+burn$/i.test(eventType)
+        ? availableCategories.find((candidate) => candidate.id === "plannedBurn")
+        : undefined;
       const { severity, severityBand, category, fireStatus, isAwsCompliant } =
-        getHazardAttributesFromDescription(description, availableCategories);
+        getHazardAttributesFromDescription(description, availableCategories, undefined,
+          permitBurnCategory ? { category: permitBurnCategory } : undefined);
 
       const hazard: HazardDataWithRelations = {
         ...(hazardId && { id: hazardId }),

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import admin, { type ServiceAccount } from "firebase-admin";
-import serviceAccountFile from "../../serviceAccountKey.json" with { type: "json" };
 import { initializeFederatedFirebaseApp } from "./firebase_federation.util.js";
 
 // serviceAccountKey.json is either a classic service account key (live) or,
@@ -13,7 +13,13 @@ import { initializeFederatedFirebaseApp } from "./firebase_federation.util.js";
 // IMPORTANT: FIREBASE_PROJECT_ID in .env.test MUST match the Firebase project
 // the app is built against (alrt-a6539 for both prod + dev flavours).
 // If they differ, push tokens are silently undeliverable.
-const credentialFile = serviceAccountFile as Record<string, unknown>;
+// Read deployment credentials at startup, rather than requiring a private
+// credential file in the TypeScript compilation environment. Missing/invalid
+// credentials still fail startup; no dummy credential or project fallback.
+const serviceAccountFile = JSON.parse(readFileSync(
+  new URL("../../serviceAccountKey.json", import.meta.url), "utf8",
+)) as Record<string, unknown>;
+const credentialFile = serviceAccountFile;
 
 if (!admin.apps.length) {
   if (credentialFile.type === "external_account") {

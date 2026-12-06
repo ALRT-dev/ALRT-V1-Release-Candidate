@@ -29,13 +29,13 @@ RUN npx prisma generate
 
 # Copy source files
 COPY tsconfig.json ./
-COPY serviceAccountKey.json ./
 COPY src ./src
 
 # Build the application
 RUN npm run build
 
 # Copy remaining files needed at runtime
+COPY serviceAccountKey.json ./
 COPY . .
 
 EXPOSE 9000
