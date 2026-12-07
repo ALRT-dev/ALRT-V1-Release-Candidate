@@ -60,6 +60,15 @@ phase.dst_path = '$(CONTENTS_FOLDER_PATH)/Watch'
 bf = phase.add_file_reference(watch.product_reference, true)
 bf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
 
+# Place it right after "Embed Foundation Extensions" (before Thin Binary and
+# the CocoaPods phases); appended at the end it makes a build cycle.
+runner.build_phases.delete(phase)
+anchor = runner.build_phases.index { |p| p.display_name == 'Embed Foundation Extensions' } ||
+         runner.build_phases.index { |p| p.display_name == 'Embed Frameworks' }
+abort('No embed phase to anchor the watch phase on') unless anchor
+runner.build_phases.insert(anchor + 1, phase)
+puts "Build phases: #{runner.build_phases.map(&:display_name).join(' > ')}"
+
 proj.save
 
 # Make sure the dev scheme builds the watch target too (it is a dependency of
