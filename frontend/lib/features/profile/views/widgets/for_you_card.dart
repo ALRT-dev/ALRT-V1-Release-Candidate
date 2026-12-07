@@ -233,7 +233,7 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
                             child: Text(
                               '+${hiddenCount - 3}',
                               style: TextStyle(
-                                fontSize: 9.spMin,
+                                fontSize: 11.spMin,
                                 fontWeight: FontWeight.w800,
                                 color: const Color(0xFF6B6875),
                               ),
@@ -255,7 +255,7 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
   /// for a household, never the agency's warning, and the card says so.
   Widget _footerBuilder() {
     return Padding(
-      padding: EdgeInsets.fromLTRB(14.spMin, 10.spMin, 14.spMin, 12.spMin),
+      padding: EdgeInsets.fromLTRB(14.spMin, 4.spMin, 14.spMin, 12.spMin),
       child: Text(
         'General guidance from ALRT, not part of the official warning.',
         style: TextStyle(
@@ -324,10 +324,14 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
             children: [
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 36),
+                // Owner, 7 Dec 2026: a group name stays on one line and every
+                // chevron lines up on the right.
                 child: Row(
                   children: [
-                    Flexible(
-                      child: Container(
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
                         padding: EdgeInsets.symmetric(
                           horizontal: 10.spMin,
                           vertical: 3.spMin,
@@ -340,6 +344,9 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
                         ),
                         child: Text(
                           '\u25CF $label',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AlertControlStyle.smallSize.spMin,
                             fontWeight: FontWeight.w700,
@@ -347,8 +354,9 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
                           ),
                         ),
                       ),
+                      ),
                     ),
-                    const Spacer(),
+                    SizedBox(width: 8.spMin),
                     Icon(
                       isOpen ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                       size: 18.spMin,
