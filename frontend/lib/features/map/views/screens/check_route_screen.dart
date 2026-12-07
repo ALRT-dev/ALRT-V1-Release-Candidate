@@ -832,14 +832,12 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     ManeuverType.turnSlightLeft ||
     ManeuverType.turnSharpLeft ||
     ManeuverType.keepLeft ||
-    ManeuverType.forkLeft ||
-    ManeuverType.rampLeft => LucideIcons.cornerUpLeft,
+    ManeuverType.forkLeft => LucideIcons.cornerUpLeft,
     ManeuverType.turnRight ||
     ManeuverType.turnSlightRight ||
     ManeuverType.turnSharpRight ||
     ManeuverType.keepRight ||
-    ManeuverType.forkRight ||
-    ManeuverType.rampRight => LucideIcons.cornerUpRight,
+    ManeuverType.forkRight => LucideIcons.cornerUpRight,
     ManeuverType.uTurnLeft || ManeuverType.uTurnRight => LucideIcons.undo2,
     ManeuverType.roundaboutLeft ||
     ManeuverType.roundaboutRight => LucideIcons.rotateCw,
