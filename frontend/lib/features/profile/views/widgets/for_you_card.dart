@@ -332,28 +332,28 @@ class _ForYouCardState extends ConsumerState<ForYouCard> {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 10.spMin,
-                          vertical: 3.spMin,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cohort.tintBg,
-                          borderRadius: BorderRadius.circular(
-                            AlertControlStyle.profileTagRadius.spMin,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 10.spMin,
+                            vertical: 3.spMin,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cohort.tintBg,
+                            borderRadius: BorderRadius.circular(
+                              AlertControlStyle.profileTagRadius.spMin,
+                            ),
+                          ),
+                          child: Text(
+                            '\u25CF $label',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AlertControlStyle.smallSize.spMin,
+                              fontWeight: FontWeight.w700,
+                              color: cohort.tintInk,
+                            ),
                           ),
                         ),
-                        child: Text(
-                          '\u25CF $label',
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: AlertControlStyle.smallSize.spMin,
-                            fontWeight: FontWeight.w700,
-                            color: cohort.tintInk,
-                          ),
-                        ),
-                      ),
                       ),
                     ),
                     SizedBox(width: 8.spMin),

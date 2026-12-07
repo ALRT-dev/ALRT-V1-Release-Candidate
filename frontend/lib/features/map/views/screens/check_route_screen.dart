@@ -715,7 +715,11 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                     padding: EdgeInsets.symmetric(vertical: 6.spMin),
                     child: Row(
                       children: [
-                        Icon(LucideIcons.listOrdered, size: 16.spMin, color: _orange),
+                        Icon(
+                          LucideIcons.listOrdered,
+                          size: 16.spMin,
+                          color: _orange,
+                        ),
                         SizedBox(width: 6.spMin),
                         Text(
                           _showSteps ? 'Hide steps' : 'Steps (${steps.length})',
@@ -1201,7 +1205,9 @@ class _RouteMapState extends State<_RouteMap> {
           Marker(
             markerId: MarkerId('hazard_${h.id}'),
             position: LatLng(h.latitude!, h.longitude!),
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueRed,
+            ),
             infoWindow: InfoWindow(title: h.title ?? 'Alert'),
           ),
     };
@@ -1211,7 +1217,10 @@ class _RouteMapState extends State<_RouteMap> {
         height: 260.spMin,
         width: double.infinity,
         child: GoogleMap(
-          initialCameraPosition: CameraPosition(target: widget.origin, zoom: 11),
+          initialCameraPosition: CameraPosition(
+            target: widget.origin,
+            zoom: 11,
+          ),
           onMapCreated: (c) {
             _controller = c;
             Future<void>.delayed(const Duration(milliseconds: 250), _fit);
