@@ -73,7 +73,12 @@ abstract class Hazard with _$Hazard {
 
   /// Presentation only: preserve the original agency title in the model.
   String get displayTitle {
-    final value = title?.trim() ?? '';
+    // Owner, 8 Dec 2026: "Advice:Bushfire" reads "Advice: Bushfire" (alerts
+    // stored before the backend fix too). Times and links are untouched.
+    final value = (title?.trim() ?? '').replaceAllMapped(
+      RegExp(r'([A-Za-z]):(?=[A-Za-z])'),
+      (m) => '${m[1]}: ',
+    );
     if (value.isEmpty) return displayCategoryName;
     if (isUserReported) return value;
     final smokeReport = RegExp(

@@ -1,3 +1,4 @@
+import { tidyTitleSpacing } from "../utils/title_spacing.util.js";
 import { withSourceHistory } from '../utils/source_history.util.js';
 import { withAiTracking, describeExtraction, FIXED_TEMPLATE_SOURCE_IDS } from "../utils/ai_usage.util.js";
 import { TEMPLATE_FIRST_SOURCE_IDS } from "../utils/template_first.util.js";
@@ -532,6 +533,10 @@ export const summarizeAndPostHazards = async ({
           latitude: hazardData.latitude ?? null, longitude: hazardData.longitude ?? null,
           templateVersion: templateRelease?.version ?? 0,
         });
+        // Owner, 8 Dec 2026: "Advice:Bushfire" is stored as "Advice:
+        // Bushfire". Done after the content hash so existing alerts are not
+        // treated as changed (no extra follow pushes).
+        if (hazardData.title) hazardData.title = tidyTitleSpacing(hazardData.title);
         const existing = await prisma.hazard.findUnique({
           where: { id: hazardData.id },
         });
