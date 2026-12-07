@@ -17,12 +17,29 @@ android {
         versionName = "1.0.0"
     }
 
+    // TEST signing (owner, 7 Dec 2026): the watch app must carry the same
+    // certificate as the phone's TEST app, or the Wear Data Layer will not
+    // pair them. CI passes the TEST keystore through these variables; without
+    // them the dev flavour falls back to the debug key (compile checks only).
+    val testStore = System.getenv("WEAR_TEST_STORE_FILE")
+    signingConfigs {
+        if (testStore != null) {
+            create("test") {
+                storeFile = file(testStore)
+                storePassword = System.getenv("WEAR_TEST_STORE_PASSWORD")
+                keyAlias = System.getenv("WEAR_TEST_KEY_ALIAS")
+                keyPassword = System.getenv("WEAR_TEST_KEY_PASSWORD")
+            }
+        }
+    }
+
     flavorDimensions += "default"
     productFlavors {
         create("dev") {
             dimension = "default"
             applicationIdSuffix = ".dev"
             resValue("string", "app_name", "ALRT Dev")
+            if (testStore != null) signingConfig = signingConfigs.getByName("test")
         }
         create("prod") {
             dimension = "default"

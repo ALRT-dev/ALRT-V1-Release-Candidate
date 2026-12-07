@@ -161,6 +161,10 @@ on:
         description: "Build for the iPhone Simulator, launch it on GitHub's Mac and print any crash (no signing, no upload)"
         type: boolean
         default: false
+      include_watch:
+        description: "Embed the Apple Watch app (AlrtWatch) in this TEST build (archives with xcodebuild instead of flutter build ipa)"
+        type: boolean
+        default: false
       dummy_ai_reports:
         description: "Community reports skip the AI review on the TEST backend (USE_DUMMY_AI_FOR_REPORTS=true; every report stays pending). Off by default so the real review runs."
         type: boolean
@@ -601,7 +605,7 @@ jobs:
           retention-days: 7
 
       - name: Build the signed iPhone app (dev flavour, isolated test backend)
-        if: ${{ !inputs.simulator_smoke }}
+        if: ${{ !inputs.simulator_smoke && !inputs.include_watch }}
         run: |
           BUILD_NUMBER="${{ inputs.build_number }}"
           if [ -z "$BUILD_NUMBER" ]; then
@@ -617,6 +621,68 @@ jobs:
             --dart-define=ALRT_BILLING_MODE=${{ inputs.billing_mode }} \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=ios/ExportOptionsCI-dev.plist
+
+      # Owner, 7 Dec 2026: the Apple Watch app ships inside the TEST iPhone
+      # build. `flutter build ipa` passes -sdk iphoneos, which breaks an
+      # embedded watchOS target, so this path prepares the Flutter build
+      # first, then attaches the watch app and archives with xcodebuild.
+      - name: Build the signed iPhone app with the Apple Watch app embedded
+        if: ${{ !inputs.simulator_smoke && inputs.include_watch }}
+        run: |
+          set -o pipefail
+          BUILD_NUMBER="${{ inputs.build_number }}"
+          if [ -z "$BUILD_NUMBER" ]; then
+            BUILD_NUMBER=$((100 + ${{ github.run_number }}))
+          fi
+          echo "Building with build number $BUILD_NUMBER (with Apple Watch)"
+          OLD="$HOME/Library/MobileDevice/Provisioning Profiles"
+          NEW="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          WATCH_PROFILE_NAME=""
+          for DIR in "$NEW" "$OLD"; do
+            for PROFILE in "$DIR"/*.mobileprovision; do
+              [ -f "$PROFILE" ] || continue
+              DECODED="$(mktemp)"
+              if security cms -D -i "$PROFILE" > "$DECODED" 2>/dev/null; then
+                APP_ID="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$DECODED" 2>/dev/null || true)"
+                if [[ "$APP_ID" == *".com.safetyalrt.alrt.dev.watchkitapp" ]]; then
+                  WATCH_PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$DECODED")"
+                  [ "$DIR" != "$NEW" ] && cp -f "$PROFILE" "$NEW/"
+                  rm -f "$DECODED"; break 2
+                fi
+              fi
+              rm -f "$DECODED"
+            done
+          done
+          if [ -z "$WATCH_PROFILE_NAME" ]; then
+            echo "::error::No provisioning profile for com.safetyalrt.alrt.dev.watchkitapp. Run once with generate_certs=true."
+            exit 1
+          fi
+          echo "Watch profile: $WATCH_PROFILE_NAME"
+          # 1. Flutter build (unsigned) writes Generated.xcconfig and compiles Dart.
+          flutter build ios --release --no-codesign --flavor dev -t lib/main_dev.dart \
+            --dart-define-from-file=.env \
+            --dart-define=ALRT_EMAIL_AUTH=true \
+            --dart-define=ALRT_BUILD_COMMIT=${GITHUB_SHA::7} \
+            --dart-define=ALRT_BILLING_MODE=${{ inputs.billing_mode }} \
+            --build-number="$BUILD_NUMBER"
+          # 2. Attach and embed the watch app in this checkout only.
+          sudo gem install xcodeproj --no-document >/dev/null
+          (cd "$GITHUB_WORKSPACE" && ruby scripts/ios_embed_watch_ci.rb "$WATCH_PROFILE_NAME")
+          # 3. Archive for a generic iOS device (builds the watch app on the watchOS SDK).
+          ARCHIVE="$RUNNER_TEMP/Runner.xcarchive"
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme dev -configuration Release-dev \
+            -destination generic/platform=iOS -archivePath "$ARCHIVE" archive 2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning: .*watch|ARCHIVE SUCCEEDED|ARCHIVE FAILED" || true
+          if [ ! -d "$ARCHIVE/Products/Applications" ]; then
+            grep -E "error:" "$RUNNER_TEMP/archive.log" | head -20 | while read -r line; do echo "::error::${line:0:400}"; done
+            exit 1
+          fi
+          ls "$ARCHIVE/Products/Applications/"*.app/Watch || { echo "::error::The watch app is not inside the archived iPhone app"; exit 1; }
+          # 4. Export with the watch profile added to the TEST export options.
+          cp ios/ExportOptionsCI-dev.plist "$RUNNER_TEMP/export.plist"
+          /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:com.safetyalrt.alrt.dev.watchkitapp string $WATCH_PROFILE_NAME" "$RUNNER_TEMP/export.plist"
+          rm -rf build/ios/ipa
+          xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath build/ios/ipa
+          ls -l build/ios/ipa
 
       # Diagnostic, read only: what the device will actually check at launch.
       # Prints the signed app's entitlements, the embedded profile's
