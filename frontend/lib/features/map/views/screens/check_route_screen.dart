@@ -23,9 +23,11 @@ import 'package:hazard_app/features/map/utils/transit_icons.dart';
 import 'package:hazard_app/features/map/views/screens/select_location_screen.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_hazard_shape.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_option_format.dart';
+import 'package:hazard_app/features/map/views/widgets/route_label_marker.dart';
 import 'package:hazard_app/features/shared/models/hazard_model.dart';
 import 'package:hazard_app/others/app_colors.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:widget_to_marker/widget_to_marker.dart';
 
 class CheckRouteScreenArgs {
   const CheckRouteScreenArgs({this.destination, this.checkOnOpen = false});
@@ -76,7 +78,6 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
   static const _ink = Color(0xFF1C1C1E);
   static const _muted = Color(0xFF5C5C66);
   static const _page = Color(0xFFF5F5F7);
-  static const _field = Color(0xFFE3E6EA);
   static const _orange = Color(0xFFE8622A);
   // Owner, 7 Dec 2026: route controls use the ALRT palette, never blue.
   static const _selectedTint = Color(0xFFFDEEE6);
@@ -150,110 +151,164 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
         _destination != null &&
         plan.destination == _destination;
 
+    // Owner, 8 Dec 2026: "make it like Google Maps" (examples: Waze and
+    // Apple Maps). The map fills the screen, From/To float on top, the
+    // modes (icons), the chosen route and Start sit in a sheet at the bottom.
     return PopScope<Object?>(
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) _clearPlanIfIdle();
       },
       child: Scaffold(
         backgroundColor: _page,
-        body: Column(
-          children: [
-            _header(context),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(
-                  16.spMin,
-                  14.spMin,
-                  16.spMin,
-                  24.spMin + MediaQuery.paddingOf(context).bottom,
-                ),
+        body: showResults
+            ? _resultsStack(plan)
+            : Column(
                 children: [
-                  _fieldBox(
-                    text: _origin?.displayName ?? 'Your location',
-                    isPlaceholder: false,
-                    onTap: _pickOrigin,
+                  Container(
+                    color: AppColors.white,
+                    padding: EdgeInsets.fromLTRB(
+                      12.spMin,
+                      MediaQuery.paddingOf(context).top + 8.spMin,
+                      12.spMin,
+                      12.spMin,
+                    ),
+                    child: Column(
+                      children: [
+                        _fromToCard(elevated: false),
+                        SizedBox(height: 12.spMin),
+                        _modeIcons(null),
+                      ],
+                    ),
                   ),
-                  SizedBox(height: 14.spMin),
-                  _fieldBox(
-                    text: _destination?.displayName ?? 'To',
-                    isPlaceholder: _destination == null,
-                    onTap: _pickDestination,
-                  ),
-                  SizedBox(height: 14.spMin),
-                  _modeChips(plan),
-                  SizedBox(height: 14.spMin),
-                  _primaryButton(
-                    label: 'Check the route',
-                    color: _orange,
-                    loading: loading,
-                    onPressed: loading ? null : _checkRoute,
-                  ),
-                  if (_failure != null) ...[
-                    SizedBox(height: 14.spMin),
-                    _note(_failure!, background: const Color(0xFFFDE8EA)),
-                  ],
-                  if (showResults) ..._results(plan),
-                  SizedBox(height: 14.spMin),
-                  _note(
-                    'ALRT adds the alerts that touch each route and never '
-                    'stores where you are going.',
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        16.spMin,
+                        14.spMin,
+                        16.spMin,
+                        24.spMin + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      children: [
+                        _primaryButton(
+                          label: 'Check the route',
+                          color: _orange,
+                          loading: loading,
+                          onPressed: loading ? null : _checkRoute,
+                        ),
+                        if (_failure != null) ...[
+                          SizedBox(height: 14.spMin),
+                          _note(_failure!, background: const Color(0xFFFDE8EA)),
+                        ],
+                        SizedBox(height: 14.spMin),
+                        _note(
+                          'ALRT adds the alerts that touch each route and never '
+                          'stores where you are going.',
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-            // Owner, 7 Dec 2026: once there is a route to pick, Start and
-            // Share come up and stay in view.
-            if (showResults && plan.travelModeRoutes[_mode] != null)
-              _actionBar(plan),
-          ],
-        ),
       ),
     );
   }
 
   // ------------------------------------------------------------------ parts
 
-  Widget _header(final BuildContext context) {
-    return Container(
-      color: AppColors.white,
-      padding: EdgeInsets.fromLTRB(
-        8.spMin,
-        MediaQuery.paddingOf(context).top + 8.spMin,
-        16.spMin,
-        12.spMin,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => Navigator.of(context).maybePop(),
-                tooltip: 'Back',
-                icon: Icon(
-                  LucideIcons.chevronLeft,
-                  size: 26.spMin,
-                  color: _ink,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  'Route',
-                  style: TextStyle(
-                    fontSize: 24.spMin,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: _ink,
+  /// Back, From and To in one rounded box, and a swap button.
+  Widget _fromToCard({required final bool elevated}) {
+    Widget row(IconData icon, Color color, String text, bool placeholder,
+            VoidCallback onTap) =>
+        InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 44.spMin,
+            child: Row(
+              children: [
+                SizedBox(width: 12.spMin),
+                Icon(icon, size: 18.spMin, color: color),
+                SizedBox(width: 12.spMin),
+                Expanded(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15.spMin,
+                      fontWeight: FontWeight.w500,
+                      color: placeholder ? _muted.withValues(alpha: 0.8) : _ink,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          Padding(
-            padding: EdgeInsets.only(left: 8.spMin),
-            child: Text(
-              'Alerts on the way, before you leave',
-              style: TextStyle(fontSize: 14.spMin, color: _muted),
+        );
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20.spMin),
+        boxShadow: elevated
+            ? [
+                BoxShadow(
+                  color: AppColors.black.withValues(alpha: 0.14),
+                  blurRadius: 18,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      padding: EdgeInsets.all(elevated ? 8.spMin : 0),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            tooltip: 'Back',
+            icon: Icon(LucideIcons.chevronLeft, size: 26.spMin, color: _ink),
+          ),
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F2F5),
+                borderRadius: BorderRadius.circular(14.spMin),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        row(
+                          LucideIcons.circleDot,
+                          _ink,
+                          _origin?.displayName ?? 'Your location',
+                          false,
+                          _pickOrigin,
+                        ),
+                        Padding(
+                          padding: EdgeInsets.only(left: 42.spMin),
+                          child: const Divider(height: 1, color: Color(0xFFDCDCE1)),
+                        ),
+                        row(
+                          LucideIcons.mapPin,
+                          _orange,
+                          _destination?.displayName ?? 'Where to?',
+                          _destination == null,
+                          _pickDestination,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _destination == null ? null : _swap,
+                    tooltip: 'Swap start and destination',
+                    icon: Icon(
+                      LucideIcons.arrowDownUp,
+                      size: 20.spMin,
+                      color: _ink,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -261,58 +316,51 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     );
   }
 
-  Widget _fieldBox({
-    required final String text,
-    required final bool isPlaceholder,
-    required final VoidCallback onTap,
-  }) {
-    return Material(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(14.spMin),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14.spMin),
-        child: Container(
-          height: 48.spMin,
-          padding: EdgeInsets.symmetric(horizontal: 14.spMin),
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14.spMin),
-            border: Border.all(color: _field, width: 1.5),
-          ),
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 15.spMin,
-              fontWeight: FontWeight.w500,
-              color: isPlaceholder ? _muted.withValues(alpha: 0.7) : _ink,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// One compact row of four, so the route itself stays in view
-  /// (owner, 6 Dec 2026: was four full-width buttons).
-  Widget _modeChips(final RoutePlan? plan) {
+  /// The ways to travel as icons only (owner, 8 Dec 2026: "maybe icons
+  /// would be better"), the chosen one on a white pill.
+  Widget _modeIcons(final RoutePlan? plan) {
     return Container(
-      height: 44.spMin,
-      padding: EdgeInsets.all(3.spMin),
+      height: 48.spMin,
+      padding: EdgeInsets.all(4.spMin),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F0EE),
-        borderRadius: BorderRadius.circular(22.spMin),
+        color: const Color(0xFFEFEFF2),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         children: [
           for (final (mode, label) in RouteOptionFormat.modes)
             Expanded(
-              child: _chip(
-                label: mode == TravelMode.transit ? 'Transit' : label,
+              child: Semantics(
+                button: true,
                 selected: _mode == mode,
-                onTap: () => _handleModeTap(mode, plan),
+                label: mode == TravelMode.transit ? 'Transit' : label,
+                child: InkWell(
+                  key: ValueKey('route-mode-${mode.name}'),
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => _handleModeTap(mode, plan),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _mode == mode ? AppColors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: _mode == mode
+                          ? [
+                              BoxShadow(
+                                color: AppColors.black.withValues(alpha: 0.10),
+                                blurRadius: 6,
+                                offset: const Offset(0, 1),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Icon(
+                      _modeIcon(mode),
+                      size: 22.spMin,
+                      color: _mode == mode ? _orange : _ink,
+                    ),
+                  ),
+                ),
               ),
             ),
         ],
@@ -320,45 +368,25 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     );
   }
 
-  Widget _chip({
-    required final String label,
-    required final bool selected,
-    required final VoidCallback onTap,
-  }) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(19.spMin),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.white : AppColors.transparent,
-            borderRadius: BorderRadius.circular(19.spMin),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppColors.black.withValues(alpha: 0.08),
-                      blurRadius: 6,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 13.spMin,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-              color: _ink,
-            ),
-          ),
-        ),
-      ),
-    );
+  static IconData _modeIcon(final TravelMode mode) => switch (mode) {
+    TravelMode.driving => LucideIcons.car,
+    TravelMode.transit => LucideIcons.busFront,
+    TravelMode.walking => LucideIcons.footprints,
+    TravelMode.bicycling => LucideIcons.bike,
+    _ => LucideIcons.route,
+  };
+
+  void _swap() {
+    final here = ref.read(providerOfLocation).location;
+    final newOrigin = _destination;
+    final newDestination = _origin ?? here;
+    _clearPlanIfIdle();
+    setState(() {
+      _origin = newOrigin;
+      _destination = newDestination;
+      _failure = null;
+    });
+    if (!_isNavigating) _checkRoute();
   }
 
   Widget _primaryButton({
@@ -459,38 +487,8 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     );
   }
 
-  Widget _sectionLabel(final String text) {
-    return Padding(
-      padding: EdgeInsets.only(left: 4.spMin),
-      child: Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 12.spMin,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
-          color: AppColors.sectionLabel,
-        ),
-      ),
-    );
-  }
-
   /// Pinned under the routes: the chosen route, then Start and Share.
   Widget _actionBar(final RoutePlan plan) {
-    final options = plan.travelModeRoutes[_mode]!;
-    final route = options.currentRoute;
-    final steps = options.stepsForRoute(route);
-    final hazards = RouteOptionFormat.hazardsOnRoute(
-      hazards: plan.hazardsToAvoid,
-      route: route,
-    );
-    final summary = [
-      RouteOptionFormat.minutes(route.durationMinutes),
-      RouteOptionFormat.distanceAndVia(route, steps),
-      if (hazards.isEmpty)
-        'no alerts'
-      else
-        '${hazards.length} ${hazards.length == 1 ? 'alert' : 'alerts'}',
-    ].where((part) => part.isNotEmpty).join(' · ');
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -512,17 +510,6 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            summary,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14.spMin,
-              fontWeight: FontWeight.w700,
-              color: _ink,
-            ),
-          ),
-          SizedBox(height: 10.spMin),
           Row(
             children: [
               Expanded(
@@ -553,26 +540,12 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     );
   }
 
-  List<Widget> _results(final RoutePlan plan) {
+  Widget _resultsStack(final RoutePlan plan) {
     final options = plan.travelModeRoutes[_mode];
-    if (options == null) {
-      final reason = plan.unavailableModes[_mode];
-      return [
-        SizedBox(height: 14.spMin),
-        _note(
-          '${RouteOptionFormat.modeLabel(_mode)} is not available for this '
-          'trip.${reason == null ? '' : ' $reason'}',
-        ),
-      ];
-    }
-
-    final routes = options.allRoutes;
-    final selected = options.currentRoute;
-    final selectedIndex = math.max(0, routes.indexOf(selected));
-    final modeLabel = RouteOptionFormat.modeLabel(_mode);
-    final routeSteps = {
-      for (final route in routes) route: options.stepsForRoute(route),
-    };
+    final routes = options?.allRoutes ?? const <Route>[];
+    final selected = options?.currentRoute;
+    final selectedIndex =
+        selected == null ? 0 : math.max(0, routes.indexOf(selected));
     final hazardsByRoute = [
       for (final r in routes)
         RouteOptionFormat.hazardsOnRoute(
@@ -580,46 +553,125 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
           route: r,
         ),
     ];
+    final size = MediaQuery.sizeOf(context);
+    final topInset = MediaQuery.paddingOf(context).top;
+    final sheetMax = size.height * 0.52;
 
-    return [
-      SizedBox(height: 14.spMin),
-      // Owner, 7 Dec 2026: a real map with every option drawn on it; tap a
-      // grey line to choose that route.
-      _RouteMap(
-        onSelect: (index) =>
-            ref.read(providerOfMap.notifier).handleRouteTap(routes[index]),
-        routes: [
-          for (final r in routes)
-            r.polylinePoints
-                    ?.map((p) => LatLng(p.latitude, p.longitude))
-                    .toList() ??
-                const <LatLng>[],
-        ],
-        selectedIndex: selectedIndex,
-        hazards: hazardsByRoute.isEmpty
-            ? const <Hazard>[]
-            : hazardsByRoute[selectedIndex],
-        origin: plan.origin.latLng,
-        destination: plan.destination.latLng,
-      ),
-      SizedBox(height: 14.spMin),
-      _sectionLabel('$modeLabel options'),
-      for (var i = 0; i < routes.length; i++) ...[
-        SizedBox(height: 10.spMin),
-        _routeCard(
-          route: routes[i],
-          isSelected: i == selectedIndex,
-          isFastest: routes[i] == options.fastestRoute,
-          hazards: hazardsByRoute[i],
-          modeLabel: modeLabel,
-          distanceAndVia: RouteOptionFormat.distanceAndVia(
-            routes[i],
-            routeSteps[routes[i]] ?? const <RouteStep>[],
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: _RouteMap(
+            mapPadding: EdgeInsets.only(
+              top: topInset + 110.spMin,
+              bottom: sheetMax * 0.85,
+            ),
+            onSelect: (index) =>
+                ref.read(providerOfMap.notifier).handleRouteTap(routes[index]),
+            routes: [
+              for (final r in routes)
+                r.polylinePoints
+                        ?.map((p) => LatLng(p.latitude, p.longitude))
+                        .toList() ??
+                    const <LatLng>[],
+            ],
+            labels: [
+              for (final r in routes)
+                RouteOptionFormat.minutes(r.durationMinutes),
+            ],
+            selectedIndex: selectedIndex,
+            hazards: hazardsByRoute.isEmpty
+                ? const <Hazard>[]
+                : hazardsByRoute[selectedIndex],
+            origin: plan.origin.latLng,
+            destination: plan.destination.latLng,
           ),
-          steps: routeSteps[routes[i]] ?? const <RouteStep>[],
+        ),
+        Positioned(
+          top: topInset + 8.spMin,
+          left: 12.spMin,
+          right: 12.spMin,
+          child: _fromToCard(elevated: true),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: sheetMax),
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(22.spMin),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.black.withValues(alpha: 0.12),
+                    blurRadius: 16,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40.spMin,
+                    height: 4.spMin,
+                    margin: EdgeInsets.only(top: 8.spMin, bottom: 10.spMin),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD9D9DE),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16.spMin),
+                    child: _modeIcons(plan),
+                  ),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: EdgeInsets.fromLTRB(16.spMin, 8.spMin, 16.spMin, 4.spMin),
+                      children: [
+                        if (options == null)
+                          Padding(
+                            padding: EdgeInsets.only(top: 8.spMin),
+                            child: _note(
+                              '${RouteOptionFormat.modeLabel(_mode)} is not '
+                              'available for this trip.'
+                              '${plan.unavailableModes[_mode] == null ? '' : ' ${plan.unavailableModes[_mode]}'}',
+                            ),
+                          )
+                        else
+                          for (var i = 0; i < routes.length; i++)
+                            _routeCard(
+                              route: routes[i],
+                              isSelected: i == selectedIndex,
+                              isFastest: routes.length > 1 &&
+                                  routes[i] == options.fastestRoute,
+                              hazards: hazardsByRoute[i],
+                              distanceAndVia: RouteOptionFormat.distanceAndVia(
+                                routes[i],
+                                options.stepsForRoute(routes[i]),
+                              ),
+                              steps: options.stepsForRoute(routes[i]),
+                            ),
+                      ],
+                    ),
+                  ),
+                  if (options != null) _actionBar(plan),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
-    ];
+    );
+  }
+
+  static String _arriveBy(final num? minutes) {
+    final t = DateTime.now().add(Duration(minutes: (minutes ?? 0).round()));
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return 'Arrive $h:$m${t.hour < 12 ? 'am' : 'pm'}';
   }
 
   Widget _routeCard({
@@ -627,125 +679,134 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     required final bool isSelected,
     required final bool isFastest,
     required final List<Hazard> hazards,
-    required final String modeLabel,
     required final String distanceAndVia,
     required final List<RouteStep> steps,
   }) {
-    const maxRows = 4;
     final transitSegments = _collapseTransitSegments(steps);
     final showTransitSegments =
         _mode == TravelMode.transit &&
         transitSegments.isNotEmpty &&
         !(transitSegments.length == 1 && transitSegments.first.line == null);
-    return Material(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(18.spMin),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18.spMin),
+    final alertPill = hazards.isEmpty
+        ? _pill('No alerts', const Color(0xFFE6F6EC), const Color(0xFF15803D))
+        : _pill(
+            '${hazards.length} ${hazards.length == 1 ? 'alert' : 'alerts'} on the way',
+            const Color(0xFFFDE8EA),
+            const Color(0xFFB4141E),
+          );
+
+    if (!isSelected) {
+      // Another option: one compact row, tap to choose it.
+      return InkWell(
         onTap: () => ref.read(providerOfMap.notifier).handleRouteTap(route),
-        child: Container(
-          padding: EdgeInsets.all(16.spMin),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18.spMin),
-            border: Border.all(
-              color: isSelected ? _orange : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 10.spMin),
+          child: Row(
             children: [
-              Wrap(
-                spacing: 8.spMin,
-                runSpacing: 4.spMin,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    RouteOptionFormat.minutes(route.durationMinutes),
-                    style: TextStyle(
-                      fontSize: 18.spMin,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
-                    ),
-                  ),
-                  if (distanceAndVia.isNotEmpty)
-                    Text(
-                      distanceAndVia,
-                      style: TextStyle(fontSize: 13.spMin, color: _muted),
-                    ),
-                ],
-              ),
-              SizedBox(height: 8.spMin),
-              Wrap(
-                spacing: 6.spMin,
-                runSpacing: 6.spMin,
-                children: [
-                  if (isSelected) _pill('Selected', _orange, AppColors.white),
-                  if (isFastest) _pill('Fastest', _selectedTint, _orange),
-                  if (hazards.isEmpty)
-                    _pill(
-                      'No alerts on this route',
-                      const Color(0xFFE6F6EC),
-                      const Color(0xFF15803D),
-                    ),
-                ],
-              ),
-              if (showTransitSegments) ...[
-                SizedBox(height: 10.spMin),
-                _transitSegments(transitSegments),
-              ],
-              if (hazards.isNotEmpty) ...[
-                SizedBox(height: 10.spMin),
-                for (final hazard in hazards.take(maxRows))
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 6.spMin),
-                    child: _hazardRow(hazard),
-                  ),
-                if (hazards.length > maxRows)
-                  Text(
-                    'and ${hazards.length - maxRows} more',
-                    style: TextStyle(fontSize: 13.spMin, color: _muted),
-                  ),
-              ],
-              if (isSelected && steps.isNotEmpty) ...[
-                SizedBox(height: 8.spMin),
-                InkWell(
-                  onTap: () => setState(() => _showSteps = !_showSteps),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 6.spMin),
-                    child: Row(
-                      children: [
-                        Icon(
-                          LucideIcons.listOrdered,
-                          size: 16.spMin,
-                          color: _orange,
-                        ),
-                        SizedBox(width: 6.spMin),
-                        Text(
-                          _showSteps ? 'Hide steps' : 'Steps (${steps.length})',
-                          style: TextStyle(
-                            fontSize: 14.spMin,
-                            fontWeight: FontWeight.w700,
-                            color: _orange,
-                          ),
-                        ),
-                        const Spacer(),
-                        Icon(
-                          _showSteps
-                              ? LucideIcons.chevronUp
-                              : LucideIcons.chevronDown,
-                          size: 18.spMin,
-                          color: _muted,
-                        ),
-                      ],
-                    ),
-                  ),
+              Text(
+                RouteOptionFormat.minutes(route.durationMinutes),
+                style: TextStyle(
+                  fontSize: 15.spMin,
+                  fontWeight: FontWeight.w700,
+                  color: _ink,
                 ),
-                if (_showSteps) _stepsList(steps),
-              ],
+              ),
+              SizedBox(width: 8.spMin),
+              Expanded(
+                child: Text(
+                  distanceAndVia,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.spMin, color: _muted),
+                ),
+              ),
+              SizedBox(width: 6.spMin),
+              alertPill,
             ],
           ),
         ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(top: 4.spMin, bottom: 6.spMin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                RouteOptionFormat.minutes(route.durationMinutes),
+                style: TextStyle(
+                  fontSize: 26.spMin,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                  color: _ink,
+                ),
+              ),
+              SizedBox(width: 8.spMin),
+              if (isFastest)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 4.spMin),
+                  child: _pill('Fastest', _selectedTint, _orange),
+                ),
+              const Spacer(),
+              Padding(
+                padding: EdgeInsets.only(bottom: 4.spMin),
+                child: alertPill,
+              ),
+            ],
+          ),
+          SizedBox(height: 2.spMin),
+          Text(
+            [
+              _arriveBy(route.durationMinutes),
+              if (distanceAndVia.isNotEmpty) distanceAndVia,
+            ].join(' · '),
+            style: TextStyle(fontSize: 14.spMin, color: _muted),
+          ),
+          if (showTransitSegments) ...[
+            SizedBox(height: 8.spMin),
+            _transitSegments(transitSegments),
+          ],
+          if (hazards.isNotEmpty) ...[
+            SizedBox(height: 8.spMin),
+            for (final hazard in hazards.take(3))
+              Padding(
+                padding: EdgeInsets.only(bottom: 6.spMin),
+                child: _hazardRow(hazard),
+              ),
+          ],
+          if (steps.isNotEmpty)
+            InkWell(
+              onTap: () => setState(() => _showSteps = !_showSteps),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 8.spMin),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.listOrdered, size: 16.spMin, color: _orange),
+                    SizedBox(width: 6.spMin),
+                    Text(
+                      _showSteps ? 'Hide steps' : 'Steps',
+                      style: TextStyle(
+                        fontSize: 14.spMin,
+                        fontWeight: FontWeight.w700,
+                        color: _orange,
+                      ),
+                    ),
+                    Icon(
+                      _showSteps ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                      size: 18.spMin,
+                      color: _orange,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (_showSteps) _stepsList(steps),
+          const Divider(height: 12, color: Color(0xFFEDEDF0)),
+        ],
       ),
     );
   }
@@ -1031,6 +1092,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
       _origin = isHere ? null : picked;
       _failure = null;
     });
+    if (_destination != null && !_isNavigating) _checkRoute();
   }
 
   Future<void> _pickDestination() async {
@@ -1047,6 +1109,8 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
       _destination = picked;
       _failure = null;
     });
+    // Like Google Maps: choosing where to go shows the routes straight away.
+    if (!_isNavigating) _checkRoute();
   }
 
   void _handleModeTap(final TravelMode mode, final RoutePlan? plan) {
@@ -1117,8 +1181,12 @@ class _RouteMap extends StatefulWidget {
     required this.origin,
     required this.destination,
     required this.onSelect,
+    required this.labels,
+    required this.mapPadding,
   });
 
+  final List<String> labels;
+  final EdgeInsets mapPadding;
   final List<List<LatLng>> routes;
   final int selectedIndex;
   final List<Hazard> hazards;
@@ -1133,6 +1201,16 @@ class _RouteMap extends StatefulWidget {
 class _RouteMapState extends State<_RouteMap> {
   GoogleMapController? _controller;
 
+  /// The time on each route line, like Google Maps (owner, 8 Dec 2026).
+  Map<int, BitmapDescriptor> _labelIcons = const {};
+  String _labelKey = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _makeLabels();
+  }
+
   @override
   void didUpdateWidget(covariant final _RouteMap old) {
     super.didUpdateWidget(old);
@@ -1140,7 +1218,28 @@ class _RouteMapState extends State<_RouteMap> {
         old.routes.length != widget.routes.length) {
       _fit();
     }
+    _makeLabels();
   }
+
+  Future<void> _makeLabels() async {
+    final key = '${widget.selectedIndex}|${widget.labels.join(',')}';
+    if (key == _labelKey) return;
+    _labelKey = key;
+    final icons = <int, BitmapDescriptor>{};
+    for (var i = 0; i < widget.labels.length; i++) {
+      final selected = i == widget.selectedIndex;
+      icons[i] = await RouteLabelMarker(
+        label: widget.labels[i],
+        backgroundColor: selected ? const Color(0xFFE8622A) : Colors.white,
+        textColor: selected ? Colors.white : const Color(0xFF1C1C1E),
+      ).toBitmapDescriptor();
+    }
+    if (!mounted || key != _labelKey) return;
+    setState(() => _labelIcons = icons);
+  }
+
+  static LatLng? _midpoint(final List<LatLng> points) =>
+      points.length < 2 ? null : points[points.length ~/ 2];
 
   void _fit() {
     final c = _controller;
@@ -1200,27 +1299,32 @@ class _RouteMapState extends State<_RouteMap> {
         icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
         infoWindow: const InfoWindow(title: 'Destination'),
       ),
+      if (widget.routes.length > 1)
+        for (final entry in _labelIcons.entries)
+          if (entry.key < widget.routes.length &&
+              _midpoint(widget.routes[entry.key]) != null)
+            Marker(
+              markerId: MarkerId('route_time_${entry.key}'),
+              position: _midpoint(widget.routes[entry.key])!,
+              icon: entry.value,
+              anchor: const Offset(0, 0.5),
+              zIndexInt: entry.key == widget.selectedIndex ? 4 : 3,
+              consumeTapEvents: true,
+              onTap: () => widget.onSelect(entry.key),
+            ),
       for (final h in widget.hazards)
         if (h.latitude != null && h.longitude != null)
           Marker(
             markerId: MarkerId('hazard_${h.id}'),
             position: LatLng(h.latitude!, h.longitude!),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueRed,
-            ),
+            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
             infoWindow: InfoWindow(title: h.title ?? 'Alert'),
           ),
     };
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16.spMin),
-      child: SizedBox(
-        height: 260.spMin,
-        width: double.infinity,
+    return SizedBox.expand(
         child: GoogleMap(
-          initialCameraPosition: CameraPosition(
-            target: widget.origin,
-            zoom: 11,
-          ),
+          padding: widget.mapPadding,
+          initialCameraPosition: CameraPosition(target: widget.origin, zoom: 11),
           onMapCreated: (c) {
             _controller = c;
             Future<void>.delayed(const Duration(milliseconds: 250), _fit);
@@ -1235,7 +1339,6 @@ class _RouteMapState extends State<_RouteMap> {
             Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
           },
         ),
-      ),
     );
   }
 }
