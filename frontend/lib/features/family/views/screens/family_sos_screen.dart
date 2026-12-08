@@ -684,7 +684,7 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
             ? 'Your last known location (${fixNow!.ageLabel}), once.$suburb'
             : 'Where you are now, once.$suburb',
       SosLocationChoice.live =>
-        'Live, updating while the SOS runs.$suburb',
+        'Your live location, updating while the SOS runs.$suburb',
     };
     return Container(
       key: const Key('sos-preview'),
