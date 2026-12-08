@@ -243,9 +243,9 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
                                 'The people this SOS went to were alerted '
                                     'without your location.',
                             }
-                          // Owner, 8 Dec 2026: simplify the SOS screen.
-                          : 'ALRT never contacts emergency services. In '
-                                'danger? Call $emergencyNumber.',
+                          // Owner, 8 Dec 2026: simplify the SOS screen and
+                          // remove the emergency number from it.
+                          : 'ALRT never contacts emergency services.',
                       style: TextStyle(
                         color: FamilyColors.v31Ink,
                         fontSize: 14.spMin,
@@ -776,8 +776,7 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
           title: 'No one here can receive an SOS right now',
           body:
               'Everyone ${_selectedListId == null ? 'in this group' : 'on this list'} '
-              'needs ALRT +, or a group plan that is active. If you are in '
-              'immediate danger, call $emergencyNumber.',
+              'needs ALRT +, or a group plan that is active.',
           action: _selectedListId == null ? null : 'Edit this list',
           onAction: _selectedListId == null
               ? null
@@ -790,8 +789,7 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
           title: '"${preset?.name ?? 'This list'}" needs fixing',
           body:
               '${preset?.state == 'empty' ? 'No one on it is in this group any more.' : 'It names people from another group.'} '
-              'Edit it, or choose "Everyone" above. If you are in immediate '
-              'danger, call $emergencyNumber.',
+              'Edit it, or choose "Everyone" above.',
           action: 'Edit "${preset?.name ?? 'this list'}"',
           onAction: preset == null ? null : () => _openList(lists, preset.id),
         );
@@ -891,8 +889,7 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
           ),
           SizedBox(height: 6.spMin),
           Text(
-            'Your SOS needs at least one other person to reach. If you are '
-            'in immediate danger, call $emergencyNumber.',
+            'Your SOS needs at least one other person to reach.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: FamilyColors.v31Ink,
