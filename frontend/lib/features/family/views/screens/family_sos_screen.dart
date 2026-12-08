@@ -466,8 +466,8 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
         ? 'Not available: ${fix.statusLine}'
         : fix.isCurrent
         ? 'Updates while your SOS runs.'
-        : 'Starts when your phone finds you (your last known location is '
-              'not used), then updates while your SOS runs.';
+        : 'Your last known location is NOT used. Starts when your phone '
+              'finds you.';
 
     final chosenText = switch (_choice) {
       null => 'Checking your location…',
@@ -737,7 +737,8 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
           Padding(
             padding: EdgeInsets.only(top: 2.spMin),
             child: Text(
-              'Notifications can be delayed or missed.',
+              'Notifications can be delayed or missed; ALRT can\'t promise '
+              'delivery.',
               style: TextStyle(
                 color: AppColors.grey,
                 fontSize: 11.5.spMin,
