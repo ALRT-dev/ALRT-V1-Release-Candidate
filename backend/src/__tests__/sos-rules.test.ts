@@ -68,6 +68,7 @@ vi.mock("../services/entitlement.service.js", () => ({
 
 import prisma from "../utils/prisma_client.util.js";
 import { sendPushNotificationToUser } from "../services/notification.service.js";
+import { assertConnectionAccess } from "../services/entitlement.service.js";
 import {
   extendSos,
   resolveSos,
@@ -308,6 +309,16 @@ describe("createScheduledCheckIn: timezone or utcOffsetMinutes is required", () 
       utcOffsetMinutes: -300,
     });
     expect(storedTimezone()).toBe("Australia/Perth");
+  });
+
+  it("checks connection access first and saves nothing when refused", async () => {
+    (assertConnectionAccess as any).mockRejectedValueOnce(
+      Object.assign(new Error("ALRT + needed"), { status: 402, code: "INDIVIDUAL_REQUIRED" }),
+    );
+    await expect(
+      createScheduledCheckIn(SENDER_USER, { timeOfDay: "08:00", timezone: "Australia/Perth" }),
+    ).rejects.toMatchObject({ code: "INDIVIDUAL_REQUIRED" });
+    expect(prisma.familyScheduledCheckIn.upsert).not.toHaveBeenCalled();
   });
 });
 

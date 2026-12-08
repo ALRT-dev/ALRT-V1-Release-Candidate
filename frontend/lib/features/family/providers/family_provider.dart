@@ -1655,6 +1655,7 @@ class FamilyProvider extends StateNotifier<FamilyProviderState> {
 
     return result.when(
       (schedule) {
+        lastScheduleError = null;
         state = state.copyWith(
           scheduledCheckIns: [
             ...state.scheduledCheckIns.where((s) => s.id != schedule.id),
@@ -1663,9 +1664,16 @@ class FamilyProvider extends StateNotifier<FamilyProviderState> {
         );
         return true;
       },
-      (_) => false,
+      (error) {
+        lastScheduleError = error;
+        return false;
+      },
     );
   }
+
+  /// Why the last daily reminder could not be saved, so the screen can
+  /// answer an access refusal (ALRT + needed, plan ended) properly.
+  AppError? lastScheduleError;
 
   Future<bool> removeScheduledCheckIn({
     required final String scheduledCheckInId,

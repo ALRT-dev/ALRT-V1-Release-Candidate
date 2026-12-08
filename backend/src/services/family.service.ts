@@ -2002,6 +2002,9 @@ export const createScheduledCheckIn = async (
   circleId?: string,
 ) => {
   const membership = await requireMembership(userId, circleId);
+  // Same access as a check-in (V1 access model): without it the reminder
+  // would be saved and then silently skipped every day, so say so now.
+  await assertConnectionAccess(userId, membership.circleId);
 
   // A scheduled check-in is a local time and the server never guesses the
   // zone (no Brisbane default): the client sends an IANA zone or, failing

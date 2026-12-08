@@ -6,6 +6,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hazard_app/features/family/models/family_models.dart';
 import 'package:hazard_app/features/family/providers/family_provider.dart';
+import 'package:hazard_app/features/subscription/utils/access_refusal.dart';
+import 'package:hazard_app/features/subscription/views/widgets/access_refusal_sheet.dart';
 import 'package:hazard_app/features/family/views/screens/family_sharing_level_screen.dart';
 import 'package:hazard_app/features/family/views/screens/family_sos_lists_screen.dart';
 import 'package:hazard_app/features/family/views/widgets/family_board_kit.dart';
@@ -370,11 +372,20 @@ class _FamilyCircleProfileScreenState
         );
     if (!mounted) return;
 
-    added
-        ? context.showSuccessToast(message: 'Daily reminder set for $timeOfDay.')
-        : context.showErrorToast(
-            message: 'Could not save the reminder time. Please try again.',
-          );
+    if (added) {
+      context.showSuccessToast(message: 'Daily reminder set for $timeOfDay.');
+      return;
+    }
+    final error = ref.read(providerOfFamily.notifier).lastScheduleError;
+    if (error != null && AccessRefusal.fromError(error) != null) {
+      // ALRT + needed / group plan ended: the refusal sheet with the one
+      // action that helps, as for a check-in.
+      await showFamilyActionError(context, ref, error);
+      return;
+    }
+    context.showErrorToast(
+      message: 'Could not save the reminder time. Please try again.',
+    );
   }
 
   Future<void> _removeScheduledCheckIn(

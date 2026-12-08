@@ -559,7 +559,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body = 'You have ALRT +. Manage plans and group coverage.';
       pill = 'My plans';
     } else {
-      body = 'Unlimited saved places. Try 2 weeks free.';
+      // No trial length here: the paywall shows the store's own duration
+      // and whether this account can have it (owner, 4 Nov 2026).
+      body = 'Unlimited saved places and 10 Ask ALRT a day.';
       pill = 'Explore';
     }
 

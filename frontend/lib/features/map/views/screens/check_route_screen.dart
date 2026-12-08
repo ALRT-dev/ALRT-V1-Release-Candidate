@@ -532,7 +532,9 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
           ),
           SizedBox(height: 8.spMin),
           Text(
-            'Navigation is free. Sharing a journey is part of ALRT +.',
+            // Journey is covered by ALRT + or by the group's Family/Group
+            // plan (V1 access model), so never say ALRT + alone.
+            'Navigation is free. Sharing a journey needs ALRT + or a group plan.',
             style: TextStyle(fontSize: 12.spMin, color: _muted, height: 1.4),
           ),
         ],
