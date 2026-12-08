@@ -1,4 +1,5 @@
 import 'package:auto_size_text/auto_size_text.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart' hide Route;
 import 'package:flutter_polyline_points/flutter_polyline_points.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,6 @@ import 'package:hazard_app/features/map/views/widgets/navigation/take_alternate_
 import 'package:hazard_app/features/shared/models/hazard_model.dart';
 import 'package:hazard_app/features/shared/views/screens/view_hazard_screen.dart';
 import 'package:hazard_app/others/app_colors.dart';
-import 'package:hazard_app/features/map/utils/test_build.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// Travelling (prototype board "Travelling", Sarah 9 Oct 2026): the trip in
@@ -36,7 +36,7 @@ class NavigationModeOverlay extends ConsumerStatefulWidget {
 class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
   static const _ink = Color(0xFF1C1C1E);
   static const _muted = Color(0xFF5C5C66);
-  static const _routeBlue = Color(0xFF2563EB);
+  static const _orange = Color(0xFFE8622A);
   static const _field = Color(0xFFE3E6EA);
 
   static List<BoxShadow> get _shadow => [
@@ -62,21 +62,24 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildHeader(),
-              if (isTestBuild)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: EdgeInsets.only(top: 8.spMin),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: EdgeInsets.only(top: 8.spMin),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      // Developer-only GPS simulator: never in tester or
+                      // live builds (owner, 8 Dec 2026).
+                      if (kDebugMode) ...[
                         const NavigationSimulationControls(),
                         SizedBox(height: 8.spMin),
-                        const CustomCompassButton(),
                       ],
-                    ),
+                      const CustomCompassButton(),
+                    ],
                   ),
                 ),
+              ),
               const Spacer(),
               _buildInstructionCard(),
               SizedBox(height: 10.spMin),
@@ -291,7 +294,7 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
                 style: TextStyle(
                   fontSize: 13.spMin,
                   fontWeight: FontWeight.w700,
-                  color: _routeBlue,
+                  color: _orange,
                 ),
               );
             },
@@ -302,6 +305,12 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
   }
 
   // ------------------------------------------------- alerts on the way
+
+  /// Owner, 8 Dec 2026: "as simple to understand as possible and easy to
+  /// close". One line says how many alerts are on the route; tap it to
+  /// open or close the list. Open, it shows only those alerts and Share
+  /// journey. An alert that touches the route still pops up on its own.
+  bool _panelOpen = true;
 
   Widget _buildRoutePanel() {
     final plan = ref.watch(providerOfMap.select((s) => s.currentRoutePlan));
@@ -323,84 +332,83 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
         boxShadow: _shadow,
       ),
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(16.spMin),
+        padding: EdgeInsets.fromLTRB(16.spMin, 4.spMin, 8.spMin, 4.spMin),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 10.spMin,
-                  height: 10.spMin,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: count > 0
-                        ? _bandColor(hazards.first)
-                        : const Color(0xFF16A34A),
-                  ),
+            InkWell(
+              key: const ValueKey('travelling-panel-toggle'),
+              onTap: () => setState(() => _panelOpen = !_panelOpen),
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 10.spMin),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10.spMin,
+                      height: 10.spMin,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: count > 0
+                            ? _bandColor(hazards.first)
+                            : const Color(0xFF16A34A),
+                      ),
+                    ),
+                    SizedBox(width: 10.spMin),
+                    Expanded(
+                      child: Text(
+                        count > 0
+                            ? '$count alert${count == 1 ? '' : 's'} on your route'
+                            : 'No alerts on your route',
+                        style: TextStyle(
+                          fontSize: 15.spMin,
+                          fontWeight: FontWeight.w700,
+                          color: _ink,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _panelOpen
+                          ? LucideIcons.chevronDown
+                          : LucideIcons.chevronUp,
+                      size: 22.spMin,
+                      color: _muted,
+                      semanticLabel: _panelOpen ? 'Close' : 'Open',
+                    ),
+                  ],
                 ),
-                SizedBox(width: 10.spMin),
-                Expanded(
-                  child: Text(
-                    count > 0
-                        ? '$count alert${count == 1 ? '' : 's'} ahead on this route'
-                        : 'Nothing on your route right now',
-                    style: TextStyle(
-                      fontSize: 15.spMin,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
+              ),
+            ),
+            if (_panelOpen) ...[
+              for (final hazard in hazards) _hazardRow(hazard),
+              Padding(
+                padding: EdgeInsets.fromLTRB(0, 6.spMin, 8.spMin, 8.spMin),
+                child: SizedBox(
+                  height: 44.spMin,
+                  child: OutlinedButton(
+                    onPressed: () => context.push(FamilyJourneyScreen.route),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _ink,
+                      side: const BorderSide(color: Color(0xFFD9D6D0)),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      'Share journey',
+                      style: TextStyle(
+                        fontSize: 14.spMin,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ),
-            SizedBox(height: 8.spMin),
-            Text(
-              'ALRT watches the road ahead. If an alert touches your route it '
-              'pops up here, and on your lock screen if the app is in the '
-              'background.',
-              style: TextStyle(fontSize: 13.spMin, color: _muted, height: 1.45),
-            ),
-            if (count > 0) ...[
-              SizedBox(height: 14.spMin),
-              Text(
-                'ON THIS ROUTE',
-                style: TextStyle(
-                  fontSize: 12.spMin,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                  color: AppColors.sectionLabel,
-                ),
               ),
-              for (final hazard in hazards) _hazardRow(hazard),
-            ],
-            SizedBox(height: 10.spMin),
-            SizedBox(
-              height: 48.spMin,
-              child: OutlinedButton(
-                onPressed: () => context.push(FamilyJourneyScreen.route),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _ink,
-                  side: const BorderSide(color: Color(0xFFD9D6D0)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14.spMin),
-                  ),
-                ),
+              Padding(
+                padding: EdgeInsets.only(bottom: 8.spMin, right: 8.spMin),
                 child: Text(
-                  'Share journey',
-                  style: TextStyle(
-                    fontSize: 14.spMin,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  'Not an emergency service. Eyes on the road.',
+                  style: TextStyle(fontSize: 12.spMin, color: _muted),
                 ),
               ),
-            ),
-            SizedBox(height: 10.spMin),
-            Text(
-              'Not an emergency service. Keep your eyes on the road; a '
-              'passenger should handle the phone.',
-              style: TextStyle(fontSize: 12.spMin, color: _muted, height: 1.4),
-            ),
+            ],
           ],
         ),
       ),

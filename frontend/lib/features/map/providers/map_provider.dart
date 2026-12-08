@@ -69,6 +69,11 @@ final providerOfMap =
       ),
     );
 
+
+/// ALRT orange for route lines and route labels (owner, 7 and 8 Dec 2026:
+/// no blue on the map or route screens).
+const _kRouteOrange = Color(0xFFE8622A);
+
 class MapProvider extends StateNotifier<MapProviderState> {
   MapProvider({
     required final Ref ref,
@@ -2353,8 +2358,8 @@ class MapProvider extends StateNotifier<MapProviderState> {
         final polyLine = Polyline(
           polylineId: PolylineId('route_${allRoutes.indexOf(route)}'),
           color: isCurrentRoute
-              ? AppColors.darkBlue
-              : AppColors.darkBlue.withValues(alpha: 0.3),
+              ? _kRouteOrange
+              : _kRouteOrange.withValues(alpha: 0.3),
           points: routePoints,
           width: isCurrentRoute ? 10 : 8,
           startCap: Cap.roundCap,
@@ -2428,7 +2433,7 @@ class MapProvider extends StateNotifier<MapProviderState> {
       polylines.add(
         Polyline(
           polylineId: const PolylineId('active_route'),
-          color: AppColors.darkBlue,
+          color: _kRouteOrange,
           points: routePoints,
           width: 8,
           startCap: Cap.roundCap,
@@ -2462,7 +2467,7 @@ class MapProvider extends StateNotifier<MapProviderState> {
 
     // Choose colors based on whether user is on route
     final isOffRoute = state.isOffRoute;
-    final activeColor = isOffRoute ? AppColors.red : AppColors.darkBlue;
+    final activeColor = isOffRoute ? AppColors.red : _kRouteOrange;
     final passedColor = AppColors.grey.withValues(alpha: 0.6);
 
     // Create passed route segment (gray/dimmed)
@@ -2531,7 +2536,7 @@ class MapProvider extends StateNotifier<MapProviderState> {
       if (fastestMidpoint != null) {
         final fastestMarkerIcon = await RouteLabelMarker(
           label: safestRoute == fastestRoute ? 'Fastest & Safest' : 'Fastest',
-          backgroundColor: AppColors.darkBlue,
+          backgroundColor: _kRouteOrange,
         ).toBitmapDescriptor();
 
         updatedMarkers.add(
@@ -2559,7 +2564,7 @@ class MapProvider extends StateNotifier<MapProviderState> {
         if (safestMidpoint != null) {
           final safestMarkerIcon = await const RouteLabelMarker(
             label: 'Safest',
-            backgroundColor: AppColors.darkBlue,
+            backgroundColor: _kRouteOrange,
           ).toBitmapDescriptor();
 
           updatedMarkers.add(
@@ -2578,7 +2583,23 @@ class MapProvider extends StateNotifier<MapProviderState> {
       }
     }
 
-    updateMarkers(updatedMarkers);
+    // Owner, 8 Dec 2026: the labels are drawn asynchronously, so a trip
+    // ended (or a route cleared) while they were drawing must not bring
+    // them back. Only add them if this same route is still shown and not
+    // being navigated, and merge into the markers as they are now.
+    final planNow = state.currentRoutePlan;
+    if (planNow == null ||
+        planNow.isNavigating ||
+        planNow.currentRoute != currentRoute) {
+      return;
+    }
+    final labels = updatedMarkers
+        .where((m) => m.markerId.value.startsWith('route_label_'));
+    updateMarkers({
+      ...state.markers
+          .where((m) => !m.markerId.value.startsWith('route_label_')),
+      ...labels,
+    });
   }
 
   /// Removes route label markers from the map.

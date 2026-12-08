@@ -243,10 +243,9 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
                                 'The people this SOS went to were alerted '
                                     'without your location.',
                             }
-                          : 'SOS notifies the people you chose. ALRT never '
-                                'contacts emergency services. In danger? '
-                                'Call your local emergency number, '
-                                '$emergencyNumber.',
+                          // Owner, 8 Dec 2026: simplify the SOS screen.
+                          : 'ALRT never contacts emergency services. In '
+                                'danger? Call $emergencyNumber.',
                       style: TextStyle(
                         color: FamilyColors.v31Ink,
                         fontSize: 14.spMin,
@@ -285,7 +284,7 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
                               context.push(FamilySosListsScreen.route),
                           child: Text(
                             sosLists.isEmpty
-                                ? 'Set up who your SOS reaches'
+                                ? 'Change who it reaches'
                                 : 'Manage lists',
                             style: TextStyle(
                               fontSize: 13.spMin,
@@ -295,7 +294,7 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
                         ),
                       ),
                       SizedBox(height: 8.spMin),
-                      _labelBuilder('SHARE LOCATION'),
+                      _labelBuilder('YOUR LOCATION'),
                       SizedBox(height: 10.spMin),
                       _locationChoiceBuilder(),
                       SizedBox(height: 24.spMin),
@@ -466,16 +465,15 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
         : !liveEnabled
         ? 'Not available: ${fix.statusLine}'
         : fix.isCurrent
-        ? 'Updates while your SOS runs. $kSosDurationLine'
-        : 'Your last known location is NOT used. Starts when your phone '
-              'finds you, then updates while your SOS runs. '
-              '$kSosDurationLine';
+        ? 'Updates while your SOS runs.'
+        : 'Starts when your phone finds you (your last known location is '
+              'not used), then updates while your SOS runs.';
 
     final chosenText = switch (_choice) {
       null => 'Checking your location…',
-      SosLocationChoice.none => 'No location: your SOS is sent without where you are.',
-      SosLocationChoice.once => 'Share location once: $onceText',
-      SosLocationChoice.live => 'Share live location: $liveText',
+      SosLocationChoice.none => 'Your SOS is sent without where you are.',
+      SosLocationChoice.once => onceText,
+      SosLocationChoice.live => liveText,
     };
     return Column(
       key: const Key('sos-location-choice'),
@@ -491,24 +489,32 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
           ),
         ),
         SizedBox(height: 8.spMin),
-        // The SOS board's three chips, worded as the locked rule names
-        // them: No location / Share location once / Share live location.
-        Wrap(
-          spacing: 8.spMin,
-          runSpacing: 8.spMin,
-          children: [
-            _choicePill(SosLocationChoice.none, 'No location', enabled: true),
-            _choicePill(
-              SosLocationChoice.once,
-              'Share location once',
-              enabled: onceEnabled,
-            ),
-            _choicePill(
-              SosLocationChoice.live,
-              'Share live location',
-              enabled: liveEnabled,
-            ),
-          ],
+        // The three choices, worded as the locked rule names them (No
+        // location / Share location once / Share live location), in one
+        // compact row (owner, 8 Dec 2026: simplify the SOS screen).
+        Container(
+          padding: EdgeInsets.all(3.spMin),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEFEFF2),
+            borderRadius: BorderRadius.circular(16.spMin),
+          ),
+          child: Row(
+            children: [
+              _choicePill(SosLocationChoice.none, 'No location', enabled: true),
+              SizedBox(width: 3.spMin),
+              _choicePill(
+                SosLocationChoice.once,
+                'Share location once',
+                enabled: onceEnabled,
+              ),
+              SizedBox(width: 3.spMin),
+              _choicePill(
+                SosLocationChoice.live,
+                'Share live location',
+                enabled: liveEnabled,
+              ),
+            ],
+          ),
         ),
         SizedBox(height: 8.spMin),
         Text(
@@ -545,45 +551,48 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
     );
   }
 
-  /// One of the three location pills: selected = a 2 px ink border.
+  /// One segment of the location row: selected = white with an ink border.
   Widget _choicePill(
     final SosLocationChoice value,
     final String label, {
     required final bool enabled,
   }) {
     final selected = _choice == value;
-    return Opacity(
+    return Expanded(
+      child: Opacity(
         opacity: enabled ? 1 : 0.45,
         child: InkWell(
           key: Key('sos-loc-${value.name}'),
-          borderRadius: BorderRadius.circular(20.spMin),
+          borderRadius: BorderRadius.circular(13.spMin),
           onTap: enabled && !_sent
               ? () => setState(() => _choice = value)
               : null,
           child: Container(
-            height: 40.spMin,
-            padding: EdgeInsets.symmetric(horizontal: 16.spMin),
+            constraints: BoxConstraints(minHeight: 46.spMin),
+            padding: EdgeInsets.symmetric(horizontal: 6.spMin, vertical: 4.spMin),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFFFAF9F7) : Colors.white,
-              borderRadius: BorderRadius.circular(20.spMin),
+              color: selected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(13.spMin),
               border: Border.all(
-                color: selected ? _ink : AppColors.lightGrey,
-                width: selected ? 2 : 1.5,
+                color: selected ? _ink : Colors.transparent,
+                width: 1.5,
               ),
             ),
             child: Text(
               label,
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
               style: TextStyle(
                 color: _ink,
-                fontSize: 14.spMin,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                fontSize: 12.5.spMin,
+                height: 1.2,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ),
         ),
+      ),
     );
   }
 
@@ -673,10 +682,9 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
       SosLocationChoice.once =>
         fixNow?.kind == LocationFixKind.lastKnown
             ? 'Your last known location (${fixNow!.ageLabel}), once.$suburb'
-            : 'Where you are now, once. It won\'t update.$suburb',
+            : 'Where you are now, once.$suburb',
       SosLocationChoice.live =>
-        'Your live location, updating while the SOS runs. '
-            '$kSosDurationLine$suburb',
+        'Live, updating while the SOS runs.$suburb',
     };
     return Container(
       key: const Key('sos-preview'),
@@ -729,8 +737,7 @@ class _FamilySosScreenState extends ConsumerState<FamilySosScreen>
           Padding(
             padding: EdgeInsets.only(top: 2.spMin),
             child: Text(
-              'Notifications can be delayed or missed; ALRT can\'t promise '
-              'delivery.',
+              'Notifications can be delayed or missed.',
               style: TextStyle(
                 color: AppColors.grey,
                 fontSize: 11.5.spMin,
