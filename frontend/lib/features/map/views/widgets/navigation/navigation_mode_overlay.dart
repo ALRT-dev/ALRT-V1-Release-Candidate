@@ -14,6 +14,7 @@ import 'package:hazard_app/features/map/views/widgets/custom_compass_button.dart
 import 'package:hazard_app/features/map/views/widgets/navigation/navigation_simulation_controls.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_hazard_shape.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_option_format.dart';
+import 'package:hazard_app/features/map/views/widgets/navigation/route_steps_sheet.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/take_alternate_route.dart';
 import 'package:hazard_app/features/shared/models/hazard_model.dart';
 import 'package:hazard_app/features/shared/views/screens/view_hazard_screen.dart';
@@ -40,12 +41,12 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
   static const _field = Color(0xFFE3E6EA);
 
   static List<BoxShadow> get _shadow => [
-        BoxShadow(
-          color: AppColors.black.withValues(alpha: 0.08),
-          blurRadius: 12.0,
-          offset: const Offset(0, 4),
-        ),
-      ];
+    BoxShadow(
+      color: AppColors.black.withValues(alpha: 0.08),
+      blurRadius: 12.0,
+      offset: const Offset(0, 4),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -59,32 +60,32 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
           child: Padding(
             padding: EdgeInsets.fromLTRB(16.spMin, 8.spMin, 16.spMin, 30.spMin),
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: EdgeInsets.only(top: 8.spMin),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      // Developer-only GPS simulator: never in tester or
-                      // live builds (owner, 8 Dec 2026).
-                      if (kDebugMode) ...[
-                        const NavigationSimulationControls(),
-                        SizedBox(height: 8.spMin),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 8.spMin),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        // Developer-only GPS simulator: never in tester or
+                        // live builds (owner, 8 Dec 2026).
+                        if (kDebugMode) ...[
+                          const NavigationSimulationControls(),
+                          SizedBox(height: 8.spMin),
+                        ],
+                        const CustomCompassButton(),
                       ],
-                      const CustomCompassButton(),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              _buildInstructionCard(),
-              SizedBox(height: 10.spMin),
-              _buildRoutePanel(),
-            ],
+                const Spacer(),
+                _buildInstructionCard(),
+                SizedBox(height: 10.spMin),
+                _buildRoutePanel(),
+              ],
             ),
           ),
         ),
@@ -121,7 +122,11 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
               IconButton(
                 onPressed: () => CheckRouteScreen.open(context),
                 tooltip: 'Check a route',
-                icon: Icon(LucideIcons.chevronLeft, size: 26.spMin, color: _ink),
+                icon: Icon(
+                  LucideIcons.chevronLeft,
+                  size: 26.spMin,
+                  color: _ink,
+                ),
               ),
               Expanded(
                 child: Text(
@@ -170,7 +175,8 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
                     final minutes = seconds != null
                         ? seconds / 60
                         : route.durationMinutes;
-                    final metres = s.remainingDistanceMeters ??
+                    final metres =
+                        s.remainingDistanceMeters ??
                         RouteOptionFormat.routeMetres(route);
                     final via = RouteOptionFormat.viaRoad(
                       options.stepsForRoute(route),
@@ -196,7 +202,41 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
 
   // -------------------------------------------------- next instruction
 
+  /// Tap the next-turn card to see every step, with the one in progress
+  /// marked (owner, 9 Dec 2026).
+  void _openAllSteps() {
+    final state = ref.read(providerOfMap);
+    final options = state.currentRoutePlan?.currentRoute;
+    if (options == null) return;
+    final route = options.currentRoute;
+    final steps = options.stepsForRoute(route);
+    if (steps.isEmpty) return;
+    final seconds = state.remainingDurationSeconds;
+    final metres =
+        state.remainingDistanceMeters ?? RouteOptionFormat.routeMetres(route);
+    showRouteStepsSheet(
+      context,
+      steps: steps,
+      currentIndex: state.currentStepIndex,
+      summary:
+          '${[
+            RouteOptionFormat.minutes(
+              seconds != null ? seconds / 60 : route.durationMinutes,
+            ),
+            if (metres != null) RouteOptionFormat.distance(metres),
+          ].join(' · ')} left',
+    );
+  }
+
   Widget _buildInstructionCard() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _openAllSteps,
+      child: _instructionCardBody(),
+    );
+  }
+
+  Widget _instructionCardBody() {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -299,6 +339,8 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
               );
             },
           ),
+          SizedBox(width: 6.spMin),
+          Icon(LucideIcons.listOrdered, size: 18.spMin, color: _orange),
         ],
       ),
     );
@@ -455,8 +497,8 @@ class _NavigationModeOverlayState extends ConsumerState<NavigationModeOverlay> {
 
   static Color _bandColor(final Hazard hazard) =>
       hazard.color == Colors.transparent
-          ? const Color(0xFF8A93A0)
-          : hazard.color;
+      ? const Color(0xFF8A93A0)
+      : hazard.color;
 
   /// End: the trip stops and the routes leave the map, back to the plain
   /// map (prototype tripend: back to Main).

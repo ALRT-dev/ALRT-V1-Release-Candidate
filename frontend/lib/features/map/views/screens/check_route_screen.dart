@@ -23,6 +23,7 @@ import 'package:hazard_app/features/map/utils/transit_icons.dart';
 import 'package:hazard_app/features/map/views/screens/select_location_screen.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_hazard_shape.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_option_format.dart';
+import 'package:hazard_app/features/map/views/widgets/navigation/route_steps_sheet.dart';
 import 'package:hazard_app/features/map/views/widgets/route_label_marker.dart';
 import 'package:hazard_app/features/shared/models/hazard_model.dart';
 import 'package:hazard_app/others/app_colors.dart';
@@ -96,7 +97,6 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
 
   /// Owner, 7 Dec 2026: step-by-step directions for the chosen route, on
   /// request, like Google Maps.
-  bool _showSteps = false;
 
   @override
   void initState() {
@@ -217,33 +217,37 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
 
   /// Back, From and To in one rounded box, and a swap button.
   Widget _fromToCard({required final bool elevated}) {
-    Widget row(IconData icon, Color color, String text, bool placeholder,
-            VoidCallback onTap) =>
-        InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 44.spMin,
-            child: Row(
-              children: [
-                SizedBox(width: 12.spMin),
-                Icon(icon, size: 18.spMin, color: color),
-                SizedBox(width: 12.spMin),
-                Expanded(
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15.spMin,
-                      fontWeight: FontWeight.w500,
-                      color: placeholder ? _muted.withValues(alpha: 0.8) : _ink,
-                    ),
-                  ),
+    Widget row(
+      IconData icon,
+      Color color,
+      String text,
+      bool placeholder,
+      VoidCallback onTap,
+    ) => InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 44.spMin,
+        child: Row(
+          children: [
+            SizedBox(width: 12.spMin),
+            Icon(icon, size: 18.spMin, color: color),
+            SizedBox(width: 12.spMin),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15.spMin,
+                  fontWeight: FontWeight.w500,
+                  color: placeholder ? _muted.withValues(alpha: 0.8) : _ink,
                 ),
-              ],
+              ),
             ),
-          ),
-        );
+          ],
+        ),
+      ),
+    );
     return Container(
       decoration: BoxDecoration(
         color: AppColors.white,
@@ -286,7 +290,10 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                         ),
                         Padding(
                           padding: EdgeInsets.only(left: 42.spMin),
-                          child: const Divider(height: 1, color: Color(0xFFDCDCE1)),
+                          child: const Divider(
+                            height: 1,
+                            color: Color(0xFFDCDCE1),
+                          ),
                         ),
                         row(
                           LucideIcons.mapPin,
@@ -342,7 +349,9 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                     duration: const Duration(milliseconds: 150),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: _mode == mode ? AppColors.white : Colors.transparent,
+                      color: _mode == mode
+                          ? AppColors.white
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(999),
                       boxShadow: _mode == mode
                           ? [
@@ -546,8 +555,9 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
     final options = plan.travelModeRoutes[_mode];
     final routes = options?.allRoutes ?? const <Route>[];
     final selected = options?.currentRoute;
-    final selectedIndex =
-        selected == null ? 0 : math.max(0, routes.indexOf(selected));
+    final selectedIndex = selected == null
+        ? 0
+        : math.max(0, routes.indexOf(selected));
     final hazardsByRoute = [
       for (final r in routes)
         RouteOptionFormat.hazardsOnRoute(
@@ -631,7 +641,12 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                   Flexible(
                     child: ListView(
                       shrinkWrap: true,
-                      padding: EdgeInsets.fromLTRB(16.spMin, 8.spMin, 16.spMin, 4.spMin),
+                      padding: EdgeInsets.fromLTRB(
+                        16.spMin,
+                        8.spMin,
+                        16.spMin,
+                        4.spMin,
+                      ),
                       children: [
                         if (options == null)
                           Padding(
@@ -647,7 +662,8 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                             _routeCard(
                               route: routes[i],
                               isSelected: i == selectedIndex,
-                              isFastest: routes.length > 1 &&
+                              isFastest:
+                                  routes.length > 1 &&
                                   routes[i] == options.fastestRoute,
                               hazards: hazardsByRoute[i],
                               distanceAndVia: RouteOptionFormat.distanceAndVia(
@@ -782,15 +798,27 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
           ],
           if (steps.isNotEmpty)
             InkWell(
-              onTap: () => setState(() => _showSteps = !_showSteps),
+              onTap: () => showRouteStepsSheet(
+                context,
+                steps: steps,
+                summary: [
+                  RouteOptionFormat.minutes(route.durationMinutes),
+                  _arriveBy(route.durationMinutes),
+                  distanceAndVia,
+                ].where((p) => p.isNotEmpty).join(' · '),
+              ),
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 8.spMin),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.listOrdered, size: 16.spMin, color: _orange),
+                    Icon(
+                      LucideIcons.listOrdered,
+                      size: 16.spMin,
+                      color: _orange,
+                    ),
                     SizedBox(width: 6.spMin),
                     Text(
-                      _showSteps ? 'Hide steps' : 'Steps',
+                      'Steps',
                       style: TextStyle(
                         fontSize: 14.spMin,
                         fontWeight: FontWeight.w700,
@@ -798,7 +826,7 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                       ),
                     ),
                     Icon(
-                      _showSteps ? LucideIcons.chevronUp : LucideIcons.chevronDown,
+                      LucideIcons.chevronRight,
                       size: 18.spMin,
                       color: _orange,
                     ),
@@ -806,114 +834,11 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                 ),
               ),
             ),
-          if (_showSteps) _stepsList(steps),
           const Divider(height: 12, color: Color(0xFFEDEDF0)),
         ],
       ),
     );
   }
-
-  /// Turn-by-turn list for the chosen route: what to do, then how far and
-  /// how long. Public transport legs name the line, direction and stops.
-  Widget _stepsList(final List<RouteStep> steps) {
-    return Column(
-      children: [
-        for (final step in steps)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: 8.spMin),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 28.spMin,
-                  child: Icon(
-                    step.travelMode == TravelMode.transit
-                        ? iconForTransitVehicleType(
-                            step.transitDetails?.line?.vehicle.type,
-                          )
-                        : _maneuverIcon(step.maneuver),
-                    size: 18.spMin,
-                    color: _ink,
-                  ),
-                ),
-                SizedBox(width: 8.spMin),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _stepTitle(step),
-                        style: TextStyle(
-                          fontSize: 14.spMin,
-                          height: 1.4,
-                          color: _ink,
-                        ),
-                      ),
-                      SizedBox(height: 2.spMin),
-                      Text(
-                        _stepMeta(step),
-                        style: TextStyle(fontSize: 12.spMin, color: _muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  String _stepTitle(final RouteStep step) {
-    final t = step.transitDetails;
-    if (step.travelMode == TravelMode.transit && t != null) {
-      final line = t.line?.displayLabel;
-      final from = t.departureStop?.name;
-      final to = t.arrivalStop?.name;
-      return [
-        if (line != null) 'Take $line',
-        if (t.headsign != null) 'towards ${t.headsign}',
-        if (from != null) 'from $from',
-        if (to != null) 'to $to',
-      ].join(' ');
-    }
-    return step.instruction.isEmpty ? 'Continue' : step.instruction;
-  }
-
-  String _stepMeta(final RouteStep step) {
-    final m = step.distanceMeters;
-    final distance = m < 1000
-        ? '${(m / 10).round() * 10} m'
-        : '${(m / 1000).toStringAsFixed(1)} km';
-    final minutes = math.max(1, (step.durationSeconds / 60).round());
-    final stops = step.transitDetails?.stopCount;
-    return [
-      if (stops != null) '$stops ${stops == 1 ? 'stop' : 'stops'}',
-      distance,
-      '$minutes min',
-    ].join(' · ');
-  }
-
-  IconData _maneuverIcon(final ManeuverType m) => switch (m) {
-    ManeuverType.turnLeft ||
-    ManeuverType.turnSlightLeft ||
-    ManeuverType.turnSharpLeft ||
-    ManeuverType.keepLeft ||
-    ManeuverType.forkLeft => LucideIcons.cornerUpLeft,
-    ManeuverType.turnRight ||
-    ManeuverType.turnSlightRight ||
-    ManeuverType.turnSharpRight ||
-    ManeuverType.keepRight ||
-    ManeuverType.forkRight => LucideIcons.cornerUpRight,
-    ManeuverType.uTurnLeft || ManeuverType.uTurnRight => LucideIcons.undo2,
-    ManeuverType.roundaboutLeft ||
-    ManeuverType.roundaboutRight => LucideIcons.rotateCw,
-    ManeuverType.merge => LucideIcons.merge,
-    ManeuverType.ferry || ManeuverType.ferryTrain => LucideIcons.ship,
-    ManeuverType.depart => LucideIcons.navigation,
-    ManeuverType.arrive => LucideIcons.mapPin,
-    _ => LucideIcons.arrowUp,
-  };
 
   Widget _transitSegments(final List<_TransitRouteSegment> segments) {
     // Wraps onto a second line so every leg is visible (no hidden scroll).
@@ -1319,28 +1244,30 @@ class _RouteMapState extends State<_RouteMap> {
           Marker(
             markerId: MarkerId('hazard_${h.id}'),
             position: LatLng(h.latitude!, h.longitude!),
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueRed,
+            ),
             infoWindow: InfoWindow(title: h.title ?? 'Alert'),
           ),
     };
     return SizedBox.expand(
-        child: GoogleMap(
-          padding: widget.mapPadding,
-          initialCameraPosition: CameraPosition(target: widget.origin, zoom: 11),
-          onMapCreated: (c) {
-            _controller = c;
-            Future<void>.delayed(const Duration(milliseconds: 250), _fit);
-          },
-          polylines: polylines,
-          markers: markers,
-          myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
-          mapToolbarEnabled: false,
-          compassEnabled: false,
-          gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-            Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
-          },
-        ),
+      child: GoogleMap(
+        padding: widget.mapPadding,
+        initialCameraPosition: CameraPosition(target: widget.origin, zoom: 11),
+        onMapCreated: (c) {
+          _controller = c;
+          Future<void>.delayed(const Duration(milliseconds: 250), _fit);
+        },
+        polylines: polylines,
+        markers: markers,
+        myLocationButtonEnabled: false,
+        zoomControlsEnabled: false,
+        mapToolbarEnabled: false,
+        compassEnabled: false,
+        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+          Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+        },
+      ),
     );
   }
 }
