@@ -1,6 +1,10 @@
 import 'package:hazard_app/features/subscription/providers/alrt_plus_provider.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'dart:ui';
+
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +42,8 @@ class AppBootstrap {
       AlrtPlusTestSwitch.load(),
     ]);
 
+    await _initializeCrashReporting();
+
     StartupTrace.mark('bootstrap: plugins ready, starting app');
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
@@ -67,7 +73,6 @@ class AppBootstrap {
         ),
       ),
     );
-
   }
 
   Future<void> _initializeEasyLocalization() async {
@@ -128,5 +133,36 @@ class AppBootstrap {
       },
       onError: (_) {},
     );
+  }
+
+  /// Crash reporting (owner, 9 Dec 2026): TEST builds only. Every crash and
+  /// uncaught error in a TEST build goes to Firebase Crashlytics, so it can be
+  /// fixed without the tester having to send logs. Live builds send nothing:
+  /// collection is off by default in the Android manifest and iOS Info.plist,
+  /// and only switched on here for the dev flavour.
+  Future<void> _initializeCrashReporting() async {
+    if (Firebase.apps.isEmpty) return;
+    final enabled = flavor == AppFlavor.dev && !kDebugMode;
+    await runAsyncCall(
+      name: 'initializeCrashReporting',
+      future: () async {
+        await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+          enabled,
+        );
+      },
+      onError: (_) {},
+    );
+    if (!enabled) return;
+
+    final previousFlutterError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      previousFlutterError?.call(details);
+      FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+    };
+    final previousPlatformError = PlatformDispatcher.instance.onError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return previousPlatformError?.call(error, stack) ?? true;
+    };
   }
 }
