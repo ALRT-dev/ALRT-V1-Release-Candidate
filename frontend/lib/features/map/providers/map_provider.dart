@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:hazard_app/features/home_screen_widget/home_widget_sync.dart';
+import 'package:hazard_app/features/map/views/widgets/navigation/route_mode_style.dart';
 import 'package:hazard_app/features/map/extensions/lat_lng_list_extension.dart';
 import 'package:hazard_app/features/map/extensions/polyline_extension.dart';
 import 'package:hazard_app/features/map/models/alrt_location_model.dart';
@@ -68,7 +69,6 @@ final providerOfMap =
         ),
       ),
     );
-
 
 /// ALRT orange for route lines and route labels (owner, 7 and 8 Dec 2026:
 /// no blue on the map or route screens).
@@ -2358,8 +2358,11 @@ class MapProvider extends StateNotifier<MapProviderState> {
         final polyLine = Polyline(
           polylineId: PolylineId('route_${allRoutes.indexOf(route)}'),
           color: isCurrentRoute
-              ? _kRouteOrange
-              : _kRouteOrange.withValues(alpha: 0.3),
+              ? RouteModeStyle.colour(selectedTravelMode)
+              : RouteModeStyle.otherRoute,
+          patterns: isCurrentRoute
+              ? RouteModeStyle.pattern(selectedTravelMode)
+              : const <PatternItem>[],
           points: routePoints,
           width: isCurrentRoute ? 10 : 8,
           startCap: Cap.roundCap,
@@ -2433,7 +2436,12 @@ class MapProvider extends StateNotifier<MapProviderState> {
       polylines.add(
         Polyline(
           polylineId: const PolylineId('active_route'),
-          color: _kRouteOrange,
+          color: RouteModeStyle.colour(
+            state.currentRoutePlan?.selectedTravelMode,
+          ),
+          patterns: RouteModeStyle.pattern(
+            state.currentRoutePlan?.selectedTravelMode,
+          ),
           points: routePoints,
           width: 8,
           startCap: Cap.roundCap,
@@ -2467,7 +2475,10 @@ class MapProvider extends StateNotifier<MapProviderState> {
 
     // Choose colors based on whether user is on route
     final isOffRoute = state.isOffRoute;
-    final activeColor = isOffRoute ? AppColors.red : _kRouteOrange;
+    final travelMode = state.currentRoutePlan?.selectedTravelMode;
+    final activeColor = isOffRoute
+        ? AppColors.red
+        : RouteModeStyle.colour(travelMode);
     final passedColor = AppColors.grey.withValues(alpha: 0.6);
 
     // Create passed route segment (gray/dimmed)
@@ -2500,7 +2511,7 @@ class MapProvider extends StateNotifier<MapProviderState> {
           jointType: JointType.round,
           patterns: isOffRoute
               ? [PatternItem.dash(20), PatternItem.gap(10)]
-              : [],
+              : RouteModeStyle.pattern(travelMode),
         ),
       );
     }
@@ -2593,11 +2604,13 @@ class MapProvider extends StateNotifier<MapProviderState> {
         planNow.currentRoute != currentRoute) {
       return;
     }
-    final labels = updatedMarkers
-        .where((m) => m.markerId.value.startsWith('route_label_'));
+    final labels = updatedMarkers.where(
+      (m) => m.markerId.value.startsWith('route_label_'),
+    );
     updateMarkers({
-      ...state.markers
-          .where((m) => !m.markerId.value.startsWith('route_label_')),
+      ...state.markers.where(
+        (m) => !m.markerId.value.startsWith('route_label_'),
+      ),
       ...labels,
     });
   }

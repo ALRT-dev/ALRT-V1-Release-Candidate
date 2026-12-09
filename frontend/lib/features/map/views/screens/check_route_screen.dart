@@ -22,6 +22,7 @@ import 'package:hazard_app/features/map/utils/directions_helper.dart';
 import 'package:hazard_app/features/map/utils/transit_icons.dart';
 import 'package:hazard_app/features/map/views/screens/select_location_screen.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_hazard_shape.dart';
+import 'package:hazard_app/features/map/views/widgets/navigation/route_mode_style.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_option_format.dart';
 import 'package:hazard_app/features/map/views/widgets/navigation/route_steps_sheet.dart';
 import 'package:hazard_app/features/map/views/widgets/route_label_marker.dart';
@@ -364,9 +365,9 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                           : null,
                     ),
                     child: Icon(
-                      _modeIcon(mode),
-                      size: 22.spMin,
-                      color: _mode == mode ? _orange : _ink,
+                      RouteModeStyle.icon(mode),
+                      size: 24.spMin,
+                      color: _mode == mode ? RouteModeStyle.colour(mode) : _ink,
                     ),
                   ),
                 ),
@@ -376,14 +377,6 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
       ),
     );
   }
-
-  static IconData _modeIcon(final TravelMode mode) => switch (mode) {
-    TravelMode.driving => LucideIcons.car,
-    TravelMode.transit => LucideIcons.busFront,
-    TravelMode.walking => LucideIcons.footprints,
-    TravelMode.bicycling => LucideIcons.bike,
-    _ => LucideIcons.route,
-  };
 
   void _swap() {
     final here = ref.read(providerOfLocation).location;
@@ -591,6 +584,10 @@ class _CheckRouteScreenState extends ConsumerState<CheckRouteScreen> {
                 RouteOptionFormat.minutes(r.durationMinutes),
             ],
             selectedIndex: selectedIndex,
+            mode: _mode,
+            selectedSteps: selected == null || options == null
+                ? const <RouteStep>[]
+                : options.stepsForRoute(selected),
             hazards: hazardsByRoute.isEmpty
                 ? const <Hazard>[]
                 : hazardsByRoute[selectedIndex],
@@ -1110,7 +1107,15 @@ class _RouteMap extends StatefulWidget {
     required this.onSelect,
     required this.labels,
     required this.mapPadding,
+    required this.mode,
+    required this.selectedSteps,
   });
+
+  final TravelMode mode;
+
+  /// Steps of the chosen route, so a public transport trip can show each
+  /// leg in its own colour.
+  final List<RouteStep> selectedSteps;
 
   final List<String> labels;
   final EdgeInsets mapPadding;
@@ -1131,17 +1136,77 @@ class _RouteMapState extends State<_RouteMap> {
   /// The time on each route line, like Google Maps (owner, 8 Dec 2026).
   Map<int, BitmapDescriptor> _labelIcons = const {};
   String _labelKey = '';
+  BitmapDescriptor? _startPin;
+  BitmapDescriptor? _endPin;
+  BitmapDescriptor? _alertPin;
 
   @override
   void initState() {
     super.initState();
     _makeLabels();
+    _makePins();
+  }
+
+  Future<void> _makePins() async {
+    final start = await const RouteStartPin().toBitmapDescriptor();
+    final end = await const RouteBadgePin.destination().toBitmapDescriptor();
+    final alert = await const RouteBadgePin.alert().toBitmapDescriptor();
+    if (!mounted) return;
+    setState(() {
+      _startPin = start;
+      _endPin = end;
+      _alertPin = alert;
+    });
+  }
+
+  /// The chosen route, drawn in its mode's style. A public transport trip
+  /// is drawn leg by leg: walking dotted, each service in its line colour.
+  List<Polyline> _selectedPolylines(final List<LatLng> points) {
+    final legs = widget.mode == TravelMode.transit
+        ? widget.selectedSteps
+              .where((s) => s.polylinePoints.length > 1)
+              .toList()
+        : const <RouteStep>[];
+    if (legs.isEmpty) {
+      return [
+        Polyline(
+          polylineId: const PolylineId('route_selected'),
+          points: points,
+          color: RouteModeStyle.colour(widget.mode),
+          patterns: RouteModeStyle.pattern(widget.mode),
+          width: 6,
+          zIndex: 2,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          jointType: JointType.round,
+        ),
+      ];
+    }
+    return [
+      for (var i = 0; i < legs.length; i++)
+        Polyline(
+          polylineId: PolylineId('route_selected_leg_$i'),
+          points: legs[i].polylinePoints,
+          color: legs[i].travelMode == TravelMode.transit
+              ? (legs[i].transitDetails?.line?.color ?? RouteModeStyle.transit)
+              : RouteModeStyle.walk,
+          patterns: legs[i].travelMode == TravelMode.transit
+              ? const <PatternItem>[]
+              : RouteModeStyle.pattern(TravelMode.walking),
+          width: 6,
+          zIndex: 2,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
+          jointType: JointType.round,
+        ),
+    ];
   }
 
   @override
   void didUpdateWidget(covariant final _RouteMap old) {
     super.didUpdateWidget(old);
     if (old.selectedIndex != widget.selectedIndex ||
+        old.mode != widget.mode ||
         old.routes.length != widget.routes.length) {
       _fit();
     }
@@ -1149,7 +1214,8 @@ class _RouteMapState extends State<_RouteMap> {
   }
 
   Future<void> _makeLabels() async {
-    final key = '${widget.selectedIndex}|${widget.labels.join(',')}';
+    final key =
+        '${widget.mode.name}|${widget.selectedIndex}|${widget.labels.join(',')}';
     if (key == _labelKey) return;
     _labelKey = key;
     final icons = <int, BitmapDescriptor>{};
@@ -1157,7 +1223,9 @@ class _RouteMapState extends State<_RouteMap> {
       final selected = i == widget.selectedIndex;
       icons[i] = await RouteLabelMarker(
         label: widget.labels[i],
-        backgroundColor: selected ? const Color(0xFFE8622A) : Colors.white,
+        backgroundColor: selected
+            ? RouteModeStyle.colour(widget.mode)
+            : Colors.white,
         textColor: selected ? Colors.white : const Color(0xFF1C1C1E),
       ).toBitmapDescriptor();
     }
@@ -1201,29 +1269,39 @@ class _RouteMapState extends State<_RouteMap> {
     final polylines = <Polyline>{
       for (var i = 0; i < widget.routes.length; i++)
         if (widget.routes[i].length > 1)
-          Polyline(
-            polylineId: PolylineId('route_$i'),
-            points: widget.routes[i],
-            color: i == widget.selectedIndex
-                ? const Color(0xFFE8622A)
-                : const Color(0xFFA9A9B2),
-            width: i == widget.selectedIndex ? 6 : 4,
-            zIndex: i == widget.selectedIndex ? 2 : 1,
-            consumeTapEvents: true,
-            onTap: () => widget.onSelect(i),
-          ),
+          if (i == widget.selectedIndex)
+            ..._selectedPolylines(widget.routes[i])
+          else
+            Polyline(
+              polylineId: PolylineId('route_$i'),
+              points: widget.routes[i],
+              color: RouteModeStyle.otherRoute,
+              width: 4,
+              zIndex: 1,
+              consumeTapEvents: true,
+              onTap: () => widget.onSelect(i),
+            ),
     };
     final markers = <Marker>{
       Marker(
         markerId: const MarkerId('origin'),
         position: widget.origin,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+        icon:
+            _startPin ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+        anchor: _startPin == null
+            ? const Offset(0.5, 1)
+            : const Offset(0.5, 0.5),
         infoWindow: const InfoWindow(title: 'Start'),
       ),
       Marker(
         markerId: const MarkerId('destination'),
         position: widget.destination,
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        icon:
+            _endPin ??
+            BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+        anchor: _endPin == null ? const Offset(0.5, 1) : const Offset(0.5, 0.5),
+        zIndexInt: 5,
         infoWindow: const InfoWindow(title: 'Destination'),
       ),
       if (widget.routes.length > 1)
@@ -1244,9 +1322,13 @@ class _RouteMapState extends State<_RouteMap> {
           Marker(
             markerId: MarkerId('hazard_${h.id}'),
             position: LatLng(h.latitude!, h.longitude!),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueRed,
-            ),
+            icon:
+                _alertPin ??
+                BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            anchor: _alertPin == null
+                ? const Offset(0.5, 1)
+                : const Offset(0.5, 0.5),
+            zIndexInt: 6,
             infoWindow: InfoWindow(title: h.title ?? 'Alert'),
           ),
     };
