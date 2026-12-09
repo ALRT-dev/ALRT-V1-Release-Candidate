@@ -12,6 +12,7 @@ import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AlertsPage } from "./pages/AlertsPage";
+import { HazardMapPage } from "./pages/HazardMapPage";
 import { ModerationPage } from "./pages/ModerationPage";
 import { SourcesPage } from "./pages/SourcesPage";
 import { CategoriesPage } from "./pages/CategoriesPage";
@@ -51,6 +52,7 @@ function App() {
           >
             <Route path="/" element={<DashboardPage />} />
             <Route path="/alerts" element={<AlertsPage />} />
+            <Route path="/map" element={<HazardMapPage />} />
             <Route path="/moderation" element={<ModerationPage />} />
             <Route path="/sources" element={<SourcesPage />} />
             <Route path="/categories" element={<CategoriesPage />} />

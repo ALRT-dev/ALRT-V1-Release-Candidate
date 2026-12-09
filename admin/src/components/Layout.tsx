@@ -7,6 +7,7 @@ import type { AdminRole } from "../api/types";
 const NAV_ITEMS: { to: string; label: string; roles?: AdminRole[] }[] = [
   { to: "/", label: "Dashboard" },
   { to: "/alerts", label: "Alerts" },
+  { to: "/map", label: "Hazard Map" },
   { to: "/moderation", label: "Moderation" },
   { to: "/assurance", label: "Daily Assurance" },
   { to: "/sources", label: "Sources" },
